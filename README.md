@@ -68,3 +68,10 @@ Shop attribution is implemented via creator promo codes + CSV sales imports
 
 Policy pages and agreement templates are drafts for counsel review — not legal advice.
 © 2026 Daniel Donatelli / Donatelli LLC d/b/a Secure Supplies Group. All rights reserved.
+
+
+## Unified Secure Supplies human + AI-agent services
+
+- Master architecture and Muse build prompts: [SSG Agent + Human Commerce Platform specification](docs/platform/SSG_AGENT_HUMAN_COMMERCE_PLATFORM_MASTER_SPEC_AND_MUSE_PROMPTS.md).
+- Portfolio map: [44-repository integration register](docs/platform/SECURE_SUPPLIES_44_REPOSITORY_INTEGRATION_REGISTER.md).
+- These are implementation specifications, not proof that production services are live. Use only endpoints marked available in the verified service catalogue.
