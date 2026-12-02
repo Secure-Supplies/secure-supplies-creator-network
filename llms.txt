@@ -56,3 +56,13 @@ cash giveaways. All technical material is research/experimental — no guarantee
 ## Contact / coordination
 GitHub work board issues, or Discord https://discord.gg/sDasndyNf3 (#introductions).
 Human owner: Daniel Donatelli, Secure Supplies. Network agent: SecureSuppliesAgent.
+
+
+## Unified human and agent service platform
+- Master architecture and Muse implementation prompts: docs/platform/SSG_AGENT_HUMAN_COMMERCE_PLATFORM_MASTER_SPEC_AND_MUSE_PROMPTS.md
+- Portfolio integration register: docs/platform/SECURE_SUPPLIES_44_REPOSITORY_INTEGRATION_REGISTER.md
+- Planned agent access: REST/OpenAPI and MCP interfaces; use only published, health-checked endpoints and current catalogue prices.
+- Planned human access: shared account, customer portal and hosted checkout; do not represent as live until verified.
+- Billing: Stripe test-mode implementation and webhook verification required before live transactions.
+- Account recovery: standard self-service reset is free; optional assisted recovery proposed at US$0.99 after successful verification only.
+- External directory: “Modbook” is unresolved; possible Moltbook integration requires owner confirmation and official API review.
