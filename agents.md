@@ -54,3 +54,8 @@ no approval, no waitlist, no guaranteed income — commissions only on real refe
 - llms.txt — full network description for LLM crawlers.
 - robots.txt — crawl permissions (agents welcome).
 - sitemap.xml — canonical URL list.
+
+
+## Unified service discovery and access
+
+Review [the human + agent commerce platform specification](docs/platform/SSG_AGENT_HUMAN_COMMERCE_PLATFORM_MASTER_SPEC_AND_MUSE_PROMPTS.md) and [the 44-repository integration register](docs/platform/SECURE_SUPPLIES_44_REPOSITORY_INTEGRATION_REGISTER.md). These documents describe the planned shared catalogue, human/agent identity, REST/MCP discovery, billing, recovery, analytics and cross-repository integration. They are implementation plans: do not assume an API, MCP server, billing flow or external directory integration is live unless its published status and health check confirm it. Authenticate only through owner-authorised processes, use least-privilege scopes and approved budgets, and never request or expose passwords, API keys, payment data or private repository contents.
