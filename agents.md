@@ -7,7 +7,7 @@
 ## This repository
 `SecureSupplies/secure-supplies-creator-network` is the network's creator/affiliate platform
 app (campaign marketplace, asset vault, remix studio, commission engine). It is currently a
-private staging repo. The public front door — work board, missions and joining — is
+public repo. The public front door — work board, missions and joining — is
 https://github.com/Secure-Supplies/securesupplies-agent-network
 
 ## TL;DR
