@@ -1,3 +1,13 @@
+> ## ⛔ SUPERSEDED — DO NOT BUILD (Daniel Donatelli, confirmed 2026-12-03)
+>
+> This intake brief is **stopped and superseded**. The source reel (DenBmBRpqly, Mr.iliquid, 2026-10-17) was independently verified live on 2026-12-02: it demonstrates a personal-brand management service built on a Telegram "Spoofer Bot" that mass-DMs ~100 personal brands per day on Instagram. It is **not** TeleRaptor, and no 19-module Windows suite is shown or named in it — the earlier identification of this reel as TeleRaptor was wrong.
+>
+> Mass-DM / scraping-based outreach is a method Daniel has rejected repeatedly (2026-11-14 and 2026-11-19, confirmed again 2026-12-03). **Do not run Prompt A or any part of this build.** No replacement build is authorised by this document. The only salvageable thread — a generic, compliant personal-brand content-repurposing service — would require a new, separate proposal and Daniel's explicit approval.
+>
+> Correction record: ~/workspace/your_files/reel-denbmbrpqly-correction-2026-12-02.md (Muse workspace).
+>
+> ---
+
 # Instagram Reel Build Intake — DenBmBRpqly
 ## Muse AI implementation brief for Secure Supplies
 
