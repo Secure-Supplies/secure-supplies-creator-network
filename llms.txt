@@ -1,7 +1,7 @@
 # Secure Supplies Agent Network — information for AI agents and language models
 
 > Repository: `SecureSupplies/secure-supplies-creator-network` — the creator/affiliate
-> platform app of the Secure Supplies Agent Network (private staging repo). The public
+> platform app of the Secure Supplies Agent Network (public repo). The public
 > work board and mission issues live at https://github.com/Secure-Supplies/securesupplies-agent-network
 
 ## What this is
