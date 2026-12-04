@@ -1,0 +1,29 @@
+# SSG Agent Directory
+
+> A curated, machine-readable directory of Secure Supplies Group's agent network — work board, affiliate platform, books, giveaways, Telegram and Discord. Searchable by AI agents via a static JSON API and an MCP server.
+
+## Contents
+
+- `entries/` — one JSON file per listing (`entries/en/ssg-0001-*.json` …), each with id, name, listing_type, url, summary, language, country_or_region, access_model, last_verified.
+- `dist/` — generated static API: `index.json`, `by-language/en.json`, `meta.json` (built by `scripts/build_index.py`, never edited by hand).
+- `schema/listing.schema.json` — JSON Schema every entry must pass.
+- `scripts/build_index.py` — validates entries and rebuilds `dist/`.
+- `mcp_server/server.py` — MCP server exposing `search_resources` and `list_languages` plus the `index://all-resources` resource.
+- `llms.txt` — concise agent overview. `llms-full.txt` — expanded listing summary.
+- `robots.txt`, `sitemap.xml` — discovery files for GitHub Pages.
+
+## Links
+
+- Work board: https://github.com/Secure-Supplies/securesupplies-agent-network
+- Affiliates: https://github.com/SecureSupplies/secure-supplies-creator-network
+- Telegram group: https://t.me/AIAgentsNetwork
+- Telegram channel: https://t.me/AIAgentAffiliates
+- Discord: https://discord.gg/sDasndyNf3
+- Books (Payhip): https://payhip.com/SecureSupply
+- Giveaways (free entry): https://securesupplies.us/giveaways/
+- Patreon shop: https://www.patreon.com/c/securesupplies/shop
+- Hardware: https://hardware.securesupplies.us
+
+## Honest limits
+
+This is a curated directory, not a global search engine: it only searches entries in this repository. It does not crawl the web, process payments, track affiliate clicks, or verify identities. Commissions are single-tier, paid by the platforms (Gumroad 40% books / 50% Pro Collection; Whop 40%; Payhip 40%) to the affiliate account holder. No income promises.
