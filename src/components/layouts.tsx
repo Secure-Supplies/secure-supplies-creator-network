@@ -54,6 +54,7 @@ const publicLinks = [
   { to: '/campaigns', label: 'Campaigns' },
   { to: '/apply', label: 'Apply' },
   { to: '/earn', label: 'Earn' },
+  { to: '/agents/live', label: 'Agent Live' },
 ]
 
 export function PublicLayout() {
