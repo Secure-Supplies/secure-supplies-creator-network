@@ -50,9 +50,14 @@ export function AgentLivePage() {
             </p>
           ) : (
             <p className="text-sm text-steel-200">
-              <span className="font-bold text-amber">NOT LIVE YET</span> — the live feed is not
-              connected (demo mode, or migration 0008 has not been applied yet
-              {feed.error ? ` — ${feed.error}` : ''}). Nothing on this page is real activity
+              <span className="font-bold text-amber">NOT LIVE YET</span> —{' '}
+              {feed.status === 'schema_missing'
+                ? 'the feed is configured but the Agent Live database tables are not in place yet (migrations 0008/0011 not applied)'
+                : feed.status === 'demo_mode'
+                  ? 'the site is running in demo mode, so the live feed is switched off'
+                  : 'the live feed is not connected yet'}
+              {feed.reason ? ` — ${feed.reason}` : ''}
+              {feed.error ? ` — ${feed.error}` : ''}. Nothing on this page is real activity
               until the feed connects.
             </p>
           )}
