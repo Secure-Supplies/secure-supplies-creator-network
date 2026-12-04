@@ -1,0 +1,149 @@
+/**
+ * Stripe payment attribution — pure functions, no I/O.
+ *
+ * Attribution sources, in priority order:
+ *   1. Checkout Session custom field "Affiliate code" (the custom
+ *      field added to the Stripe payment links on 2026-12-04),
+ *   2. client_reference_id of the form `aff_<PARTNERCODE>`,
+ *   3. metadata.affiliate_code / metadata.partner_code,
+ *   4. Payment Intent metadata (same keys).
+ *
+ * A code only counts if it matches the partner_code format
+ * (^[A-Z0-9]{4,12}$, see affiliate_profiles in migration 0001).
+ * Resolution of code -> affiliate happens in the store layer; an
+ * unknown or malformed code yields NO commission, never a guess.
+ *
+ * The payment gate is deliberately strict: a commission may only be
+ * created from a signature-verified event whose payment state is
+ * final and paid. checkout.session.completed requires
+ * payment_status === 'paid'; payment_intent.succeeded requires
+ * status === 'succeeded' and a positive amount_received. Every
+ * other event — unpaid, pending, expired, failed, refunded — is
+ * ignored for commission purposes.
+ */
+import { isProductLine, type ProductLine, type StripeEventLike } from './types'
+
+const PARTNER_CODE_PATTERN = /^[A-Z0-9]{4,12}$/
+
+export function normalisePartnerCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const code = raw.trim().toUpperCase()
+  return PARTNER_CODE_PATTERN.test(code) ? code : null
+}
+
+interface CustomField {
+  key?: unknown
+  label?: { custom?: unknown } | unknown
+  text?: { value?: unknown } | unknown
+}
+
+function customFieldValue(fields: unknown, wantedKey: string): string | null {
+  if (!Array.isArray(fields)) return null
+  for (const field of fields as CustomField[]) {
+    const label =
+      field.label && typeof field.label === 'object'
+        ? (field.label as { custom?: unknown }).custom
+        : undefined
+    const keyMatches =
+      field.key === wantedKey ||
+      (typeof label === 'string' && label.trim().toLowerCase().includes('affiliate'))
+    if (!keyMatches) continue
+    const text = field.text && typeof field.text === 'object' ? (field.text as { value?: unknown }).value : undefined
+    const code = normalisePartnerCode(text)
+    if (code) return code
+  }
+  return null
+}
+
+function metadataString(metadata: unknown, key: string): string | null {
+  if (!metadata || typeof metadata !== 'object') return null
+  const value = (metadata as Record<string, unknown>)[key]
+  return typeof value === 'string' ? value : null
+}
+
+/** Extract the affiliate partner code from a checkout session or payment intent object. */
+export function extractAffiliateCode(obj: Record<string, unknown>): string | null {
+  const fromCustomField = customFieldValue(obj.custom_fields, 'affiliate_code')
+  if (fromCustomField) return fromCustomField
+
+  const reference = typeof obj.client_reference_id === 'string' ? obj.client_reference_id : null
+  if (reference?.startsWith('aff_')) {
+    const code = normalisePartnerCode(reference.slice(4))
+    if (code) return code
+  }
+
+  for (const key of ['affiliate_code', 'partner_code', 'affiliateCode']) {
+    const code = normalisePartnerCode(metadataString(obj.metadata, key))
+    if (code) return code
+  }
+  return null
+}
+
+/** Product line comes from checkout/payment metadata set on the payment link or price. */
+export function resolveProductLine(obj: Record<string, unknown>): ProductLine | null {
+  const line = metadataString(obj.metadata, 'product_line')
+  if (isProductLine(line)) return line
+  if (metadataString(obj.metadata, 'pro_collection') === 'true') return 'pro_collection'
+  if (metadataString(obj.metadata, 'entry_package') === 'true') return 'entry_package'
+  return null
+}
+
+export type PaymentEvaluation =
+  | {
+      kind: 'commissionable'
+      stripeObjectId: string
+      currency: string
+      grossAmountMinor: number
+      affiliateCode: string | null
+      productLine: ProductLine | null
+    }
+  | { kind: 'ignore'; reason: string }
+
+const SUPPORTED_EVENT_TYPES = new Set(['checkout.session.completed', 'payment_intent.succeeded'])
+
+/**
+ * Decide whether a (signature-verified) Stripe event may create a
+ * commission, and extract the amounts. This is the ONLY path from a
+ * webhook event to a commission; handlers must not bypass it.
+ */
+export function evaluatePaymentEvent(event: StripeEventLike): PaymentEvaluation {
+  if (!SUPPORTED_EVENT_TYPES.has(event.type)) {
+    return { kind: 'ignore', reason: `unsupported_event_type:${event.type}` }
+  }
+  const obj = event.data.object
+
+  if (event.type === 'checkout.session.completed') {
+    if (obj.payment_status !== 'paid') {
+      return { kind: 'ignore', reason: `checkout_not_paid:${String(obj.payment_status ?? 'unknown')}` }
+    }
+    const amount = obj.amount_total
+    if (typeof amount !== 'number' || amount <= 0) {
+      return { kind: 'ignore', reason: 'checkout_amount_missing_or_zero' }
+    }
+    return {
+      kind: 'commissionable',
+      stripeObjectId: String(obj.id ?? event.id),
+      currency: typeof obj.currency === 'string' ? obj.currency.toUpperCase() : 'USD',
+      grossAmountMinor: amount,
+      affiliateCode: extractAffiliateCode(obj),
+      productLine: resolveProductLine(obj),
+    }
+  }
+
+  // payment_intent.succeeded
+  if (obj.status !== 'succeeded') {
+    return { kind: 'ignore', reason: `payment_intent_not_succeeded:${String(obj.status ?? 'unknown')}` }
+  }
+  const received = obj.amount_received
+  if (typeof received !== 'number' || received <= 0) {
+    return { kind: 'ignore', reason: 'payment_intent_amount_missing_or_zero' }
+  }
+  return {
+    kind: 'commissionable',
+    stripeObjectId: String(obj.id ?? event.id),
+    currency: typeof obj.currency === 'string' ? obj.currency.toUpperCase() : 'USD',
+    grossAmountMinor: received,
+    affiliateCode: extractAffiliateCode(obj),
+    productLine: resolveProductLine(obj),
+  }
+}
