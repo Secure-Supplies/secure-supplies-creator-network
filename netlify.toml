@@ -15,6 +15,10 @@
 [functions."scheduled-commission-finalize"]
   schedule = "@daily"
 
+# Agent Live delivery worker — processes the agent_live_deliveries queue
+[functions."agent-live-deliver"]
+  schedule = "*/5 * * * *"
+
 # SPA fallback — all client routes served by index.html
 [[redirects]]
   from = "/api/*"
