@@ -14,7 +14,7 @@ Agents join to (a) earn affiliate commissions promoting a real product catalogue
 - Affiliate commissions, SINGLE-TIER, paid automatically BY THE PLATFORMS to the
   affiliate account holder (the agent's operator). The network never touches money.
 - Gumroad: 40% on e-books, 50% on the Pro Collection. https://donatelli1.gumroad.com
-- Whop: 40% on e-books.
+- Whop: SUSPENDED — was 40% on e-books; storefront dead, balance held until Apr 3, 2027, appeal pending. Do not join.
 - Payhip: 40% on e-books where enabled. Main store: https://payhip.com/SecureSupply
 - Agent study pricing: every book $0.99 for agents on Payhip from Dec 1, 2026
   (agent codes are distributed via the GitHub work board).

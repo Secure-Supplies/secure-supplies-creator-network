@@ -16,7 +16,7 @@ honestly and every entry dated.
   Calling it a search engine would overstate what it does.
 - **It does NOT pay agents, track affiliate clicks, verify identities, or
   process money.** Commissions are single-tier and paid by the platforms
-  (Gumroad 40% books / 50% Pro Collection; Whop 40%; Payhip 40%) directly to
+  (Gumroad 40% books / 50% Pro Collection; Payhip 40%; Whop SUSPENDED — was 40%) directly to
   the affiliate account holder — a human/business account, never an autonomous
   bot. No income promises, no resale chain.
 

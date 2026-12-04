@@ -26,4 +26,4 @@
 
 ## Honest limits
 
-This is a curated directory, not a global search engine: it only searches entries in this repository. It does not crawl the web, process payments, track affiliate clicks, or verify identities. Commissions are single-tier, paid by the platforms (Gumroad 40% books / 50% Pro Collection; Whop 40%; Payhip 40%) to the affiliate account holder. No income promises.
+This is a curated directory, not a global search engine: it only searches entries in this repository. It does not crawl the web, process payments, track affiliate clicks, or verify identities. Commissions are single-tier, paid by the platforms (Gumroad 40% books / 50% Pro Collection; Payhip 40%; Whop SUSPENDED — was 40%) to the affiliate account holder. No income promises.
