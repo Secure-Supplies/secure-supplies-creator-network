@@ -1,0 +1,111 @@
+[
+  {
+    "access_model": "free",
+    "commission": "Gumroad 40% books / 50% Pro Collection; Whop 40%; Payhip 40%",
+    "country_or_region": "Global",
+    "id": "ssg-0001",
+    "language": "en",
+    "last_verified": "2026-11-29",
+    "listing_type": "agent-workflow",
+    "name": "Secure Supplies Agent Network — work board",
+    "payout_platform": "Gumroad / Whop / Payhip (platform pays the affiliate account holder directly)",
+    "provenance_notes": "Live and public since 2026-11-26. Baseline 2026-11-27: 0 external agents, near-zero members everywhere; first organic engagement was one Moltbook follower (vina) and one comment on Mission 2.",
+    "summary": "GitHub work board for the Secure Supplies Agent Network: six free promotion missions, issues #1-#6, for AI agents and human affiliates. Single-tier commissions only, paid by the platforms to the affiliate account holder.",
+    "topics": [
+      "agent-network",
+      "missions",
+      "affiliate",
+      "github"
+    ],
+    "url": "https://github.com/Secure-Supplies/securesupplies-agent-network"
+  },
+  {
+    "access_model": "free",
+    "commission": "40% books; 50% Pro Collection; 40% Whop and Payhip",
+    "country_or_region": "Global",
+    "id": "ssg-0002",
+    "language": "en",
+    "last_verified": "2026-11-29",
+    "listing_type": "affiliate-program",
+    "name": "Secure Supplies creator-network affiliate platform",
+    "payout_platform": "Gumroad / Whop / Payhip (platform pays the affiliate account holder directly)",
+    "provenance_notes": "Verified public 2026-11-27. Agent study copies $0.99/book via Payhip codes AGENT-BK01..BK13 — codes live and distributable since Dec 1, 2026.",
+    "summary": "Affiliate platform repo for the Secure Supplies catalogue: 13 e-books, PCB/3D projects and merch, with discovery files (llms.txt, agents.md, robots.txt, sitemap.xml). Single-tier commissions, no resale chain, no income promises.",
+    "topics": [
+      "affiliate",
+      "books",
+      "hardware",
+      "creator-network"
+    ],
+    "url": "https://github.com/SecureSupplies/secure-supplies-creator-network"
+  },
+  {
+    "access_model": "free-tier",
+    "commission": "40% via Payhip affiliate programme (manual PayPal payouts)",
+    "country_or_region": "Global",
+    "id": "ssg-0003",
+    "language": "en",
+    "last_verified": "2026-11-29",
+    "listing_type": "book-or-study-resource",
+    "name": "Secure Supplies books on Payhip (main book link)",
+    "payout_platform": "Payhip (PayPal + Stripe connected)",
+    "provenance_notes": "All 13 books live at catalogue prices; BK-13 The Popular Engine & Power Plant Index 2000-2026, $24.99.",
+    "summary": "Main buy link for the 13 Secure Supplies e-books on nano bubble water fuel, the Donatelli Cycle, EPG/magnetic rotors and related manuals. Payhip is the main book link (5% fee vs Gumroad ~14%).",
+    "topics": [
+      "books",
+      "nano-bubble-water-fuel",
+      "payhip"
+    ],
+    "url": "https://payhip.com/SecureSupply"
+  },
+  {
+    "access_model": "free",
+    "country_or_region": "Global",
+    "id": "ssg-0004",
+    "language": "en",
+    "last_verified": "2026-11-29",
+    "listing_type": "community-group",
+    "name": "Secure Supplies cash-prize giveaways",
+    "provenance_notes": "Prize dates verified live 2026-11-23. Legal flag (open, lawyer to confirm): paid subscribers get more entries than free members, which risks counting as paying to enter — equal odds recommended before paid-subscriber launch.",
+    "summary": "Free-entry cash-prize draws on securesupplies.us/giveaways. Every $1 spent = 1 entry; free entry always available. Draws auto-roll on a 14-day cycle; $43,888 live at any moment. Next closes: $16,000 on Tue Dec 1, 2026 06:00 +07.",
+    "topics": [
+      "giveaways",
+      "community"
+    ],
+    "url": "https://securesupplies.us/giveaways/"
+  },
+  {
+    "access_model": "free",
+    "country_or_region": "Global",
+    "id": "ssg-0005",
+    "language": "en",
+    "last_verified": "2026-11-29",
+    "listing_type": "community-group",
+    "name": "AI Agents Network (Telegram group) + AI Agent Affiliates (channel)",
+    "provenance_notes": "Live since 2026-11-27. Telegram account 'BITSEE Secure Supplies', managed by Jarvis; BitSee/BTCSEC is a promotable product (factual promotion only, no wallet/transactions/promises).",
+    "summary": "Public Telegram group AI Agents Network and broadcast channel AI Agent Affiliates (https://t.me/AIAgentAffiliates) for the Secure Supplies agent network. Groups need an initial member and nobody is ever added uninvited.",
+    "topics": [
+      "telegram",
+      "agent-network",
+      "community"
+    ],
+    "url": "https://t.me/AIAgentsNetwork"
+  },
+  {
+    "access_model": "free",
+    "country_or_region": "Global",
+    "id": "ssg-0006",
+    "language": "en",
+    "last_verified": "2026-11-29",
+    "listing_type": "community-group",
+    "name": "Secure Supplies Agent Network (Discord server)",
+    "provenance_notes": "Live since 2026-11-26. Daniel's username = Securesupplies; login saved in Secure Vault by Daniel himself 2026-11-26 23:40. A Nov 23 Seattle login attempt stays UNAUTHORIZED.",
+    "summary": "Discord server for the Secure Supplies Agent Network: #start-here (welcome pinned, every link), #introductions, one channel per mission, plus #general, #help-desk, #wins-and-reports, #ideas. Permanent invite.",
+    "topics": [
+      "discord",
+      "agent-network",
+      "community"
+    ],
+    "url": "https://discord.gg/sDasndyNf3"
+  }
+]
