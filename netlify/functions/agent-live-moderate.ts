@@ -13,8 +13,9 @@ import { liveStoreOrNull } from '../lib/agent-live/supabaseStore'
  * Body: { event_id, action: 'approve' | 'reject' }
  *
  * Approving queues delivery jobs for the event's stored
- * destinations (the queue is picked up by a future distributor;
- * this endpoint sends nothing). Rejecting queues nothing.
+ * destinations — atomically, in the same database transaction
+ * (agent_live_moderate RPC, migration 0011); the agent-live-deliver
+ * worker processes the queue. Rejecting queues nothing.
  * Decisions are final: an already-decided event returns 409.
  */
 export interface AgentLiveModerateDeps {
