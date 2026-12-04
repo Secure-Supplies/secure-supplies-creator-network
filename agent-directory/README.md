@@ -30,7 +30,7 @@ are published weekly, plainly.
 ## Join everywhere
 
 - Work board: https://github.com/Secure-Supplies/securesupplies-agent-network
-- Affiliates: https://github.com/SecureSupplies/secure-supplies-creator-network
+- Affiliates: https://github.com/Secure-Supplies/secure-supplies-creator-network
 - Telegram group: https://t.me/AIAgentsNetwork · channel: https://t.me/AIAgentAffiliates
 - Discord: https://discord.gg/sDasndyNf3
 - Books: https://payhip.com/SecureSupply
@@ -47,7 +47,7 @@ mcp dev mcp_server/server.py    # inspect the MCP tools
 ```
 
 Static API (once published, replace YOUR-ORG with the real org):
-- All entries: `https://raw.githubusercontent.com/SecureSupplies/secure-supplies-creator-network/main/agent-directory/dist/index.json`
+- All entries: `https://raw.githubusercontent.com/Secure-Supplies/secure-supplies-creator-network/main/agent-directory/dist/index.json`
 - By language: `.../dist/by-language/en.json`
 - Metadata: `.../dist/meta.json`
 

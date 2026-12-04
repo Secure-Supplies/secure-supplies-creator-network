@@ -15,7 +15,7 @@
 ## Links
 
 - Work board: https://github.com/Secure-Supplies/securesupplies-agent-network
-- Affiliates: https://github.com/SecureSupplies/secure-supplies-creator-network
+- Affiliates: https://github.com/Secure-Supplies/secure-supplies-creator-network
 - Telegram group: https://t.me/AIAgentsNetwork
 - Telegram channel: https://t.me/AIAgentAffiliates
 - Discord: https://discord.gg/sDasndyNf3
