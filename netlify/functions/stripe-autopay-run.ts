@@ -4,27 +4,49 @@ import { hasSupabaseConfig, auditLog } from '../lib/supabase'
 import { stripeProviderFromEnv, type StripeProvider } from '../lib/stripe/provider'
 import { SupabaseStripeStore, type StripeStore } from '../lib/stripe/store'
 import { autopayConfigFromEnv, planPayouts, type AutopayConfig } from '../lib/stripe/payouts'
-import { defaultStaffVerifier, type StaffVerifier } from '../lib/stripe/staffGate'
+import {
+  defaultFinanceVerifier,
+  isFinanceRole,
+  FINANCE_ROLES,
+  type StaffVerifier,
+} from '../lib/stripe/staffGate'
 
 /**
  * stripe-autopay-run — pays confirmed Stripe commissions to
  * affiliates' Connect accounts.
  *
- * Gates (both required, mirroring the network's staff pattern):
- *  1. A verified staff identity (requireStaff contract — identity
- *     from the Supabase auth token, staff role required). An id in
- *     the body is never trusted.
- *  2. humanApproved: z.literal(true) in the body — a human staff
- *     member must explicitly approve each run. There is no
- *     unattended money movement.
+ * Gates (BOTH required):
+ *  1. A verified finance identity: the caller's Supabase auth token
+ *     must resolve to a profile with a finance / administrator /
+ *     super_admin role (FINANCE_ROLES). 'reviewer' is REFUSED — a
+ *     reviewer can read and review, never move money. The role is
+ *     checked server-side twice: once by the verifier and once in
+ *     this handler, so a misconfigured verifier cannot authorise a
+ *     reviewer.
+ *  2. humanApproved: z.literal(true) in the body — an explicit
+ *     operator confirmation for this run. It is NOT authorisation:
+ *     authorisation is the verified finance identity above, and
+ *     the approver identity is recorded server-side in the audit
+ *     log. There is no unattended money movement.
  *
  * Behaviour: builds a plan from confirmed, unpaid ledger entries
  * (threshold + Connect readiness applied by planPayouts), creates
  * one payout batch + item per payable affiliate, executes one
  * Connect transfer per item via the provider (idempotency key =
- * payout item id), and marks entries paid. A failed transfer
- * releases its entries back to the confirmed pool for a later run;
- * it never marks them paid.
+ * payout item id), and marks entries transferred. A failed transfer
+ * releases its entries back to the confirmed pool for a later run.
+ *
+ * 'Transferred' is deliberately NOT 'paid': a Connect transfer
+ * moves money to the affiliate's connected Stripe balance; it is
+ * not proof of a bank payout. Items and entries are marked
+ * 'transferred' with bank_payout_status 'pending' (migration
+ * 0010); 'paid' is reserved for a later reconciliation step that
+ * confirms bank settlement.
+ *
+ * Transfer/ledger mismatch: if a transfer SUCCEEDS but the ledger
+ * update that follows it fails, the item is marked unreconciled
+ * and its entries stay ATTACHED — they are never released back to
+ * the payable pool, or a later run would pay them a second time.
  */
 const bodySchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
@@ -43,7 +65,7 @@ function defaultDeps(): StripeAutopayDeps {
   return {
     store: new SupabaseStripeStore(),
     provider: stripeProviderFromEnv(false),
-    verifyStaff: defaultStaffVerifier,
+    verifyStaff: defaultFinanceVerifier,
     config: autopayConfigFromEnv((name) => env(name)),
   }
 }
@@ -57,6 +79,9 @@ export default async (req: Request, deps?: StripeAutopayDeps) => {
 
   const staff = await verifyStaff(req)
   if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
+  if (!isFinanceRole(staff.role)) {
+    return json({ ok: false, error: 'forbidden_role', detail: `role '${staff.role}' cannot execute payouts` }, 403)
+  }
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ ok: false, error: 'validation_failed' }, 400)
@@ -70,7 +95,7 @@ export default async (req: Request, deps?: StripeAutopayDeps) => {
   if (plan.items.length === 0) {
     return json({
       ok: true,
-      paid: 0,
+      transferred: 0,
       totalMinor: 0,
       skipped: plan.skipped,
       message: 'No affiliate met the payout threshold with a payout-ready Connect account.',
@@ -85,18 +110,29 @@ export default async (req: Request, deps?: StripeAutopayDeps) => {
     approvedBy: staff.profileId,
   })
 
-  let paidCount = 0
-  let paidTotal = 0
+  let transferredCount = 0
+  let transferredTotal = 0
   const failures: { affiliateId: string; reason: string }[] = []
   for (const item of plan.items) {
-    const payoutItem = await store.createPayoutItem({
-      batchId: batch.id,
-      affiliateId: item.affiliateId,
-      connectAccountId: item.connectAccountId,
-      currency: body.currency,
-      amountMinor: item.amountMinor,
-    })
-    await store.attachEntriesToPayoutItem(item.entryIds, payoutItem.id)
+    let payoutItem: { id: string }
+    try {
+      payoutItem = await store.createPayoutItem({
+        batchId: batch.id,
+        affiliateId: item.affiliateId,
+        connectAccountId: item.connectAccountId,
+        currency: body.currency,
+        amountMinor: item.amountMinor,
+      })
+      // Atomic claim: throws if another run already claimed any of
+      // these entries, so the same commission is never paid twice.
+      await store.attachEntriesToPayoutItem(item.entryIds, payoutItem.id)
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'payout_item_setup_failed'
+      failures.push({ affiliateId: item.affiliateId, reason })
+      continue
+    }
+
+    let transferId: string
     try {
       const transfer = await provider.createTransfer({
         destinationAccountId: item.stripeAccountId,
@@ -105,23 +141,55 @@ export default async (req: Request, deps?: StripeAutopayDeps) => {
         transferGroup: body.batchReference,
         idempotencyKey: `stripe-autopay-item-${payoutItem.id}`,
       })
-      await store.completePayoutItem({
-        itemId: payoutItem.id,
-        transferId: transfer.transferId,
-        entryIds: item.entryIds,
-      })
-      paidCount += 1
-      paidTotal += item.amountMinor
+      transferId = transfer.transferId
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'transfer_failed'
+      // Transfer never happened: safe to release the entries.
       await store.failPayoutItem({ itemId: payoutItem.id, reason })
       failures.push({ affiliateId: item.affiliateId, reason })
+      continue
     }
+
+    try {
+      await store.completePayoutItem({
+        itemId: payoutItem.id,
+        transferId,
+        entryIds: item.entryIds,
+      })
+    } catch (err) {
+      // The transfer SUCCEEDED but the ledger update failed. Do NOT
+      // release the entries: they would be paid a second time by a
+      // later run. Flag for human reconciliation instead.
+      const reason = err instanceof Error ? err.message : 'ledger_update_failed_after_transfer'
+      try {
+        await store.markPayoutItemTransferUnreconciled({
+          itemId: payoutItem.id,
+          transferId,
+          reason,
+        })
+      } catch {
+        // Even the reconciliation flag failed (e.g. migration 0010
+        // not yet applied). The entries stay attached to this item,
+        // so no later run can pay them twice; the transfer id is
+        // recorded in the failure below for manual reconciliation.
+      }
+      failures.push({ affiliateId: item.affiliateId, reason: `transfer_succeeded_ledger_update_failed: ${reason}` })
+      continue
+    }
+    transferredCount += 1
+    transferredTotal += item.amountMinor
   }
 
   const finalStatus =
-    failures.length === 0 ? 'paid' : paidCount === 0 ? 'failed' : 'partially_failed'
-  await store.updateBatchStatus(batch.id, finalStatus, new Date().toISOString())
+    failures.length === 0 ? 'transferred' : transferredCount === 0 ? 'failed' : 'partially_failed'
+  let batchStatusWarning: string | undefined
+  try {
+    await store.updateBatchStatus(batch.id, finalStatus)
+  } catch (err) {
+    // Transfers already happened; a stale batch status must not turn
+    // a successful run into a 500. Surface it for reconciliation.
+    batchStatusWarning = err instanceof Error ? err.message : 'batch_status_update_failed'
+  }
   if (!deps) {
     await auditLog({
       actorId: staff.profileId,
@@ -129,16 +197,20 @@ export default async (req: Request, deps?: StripeAutopayDeps) => {
       action: 'stripe_autopay_run',
       entityTable: 'stripe_payout_batches',
       entityId: batch.id,
-      reason: `${paidCount} transfers, ${paidTotal} minor units, ${failures.length} failed, ${plan.skipped.length} skipped`,
+      reason: `${transferredCount} transfers, ${transferredTotal} minor units, ${failures.length} failed, ${plan.skipped.length} skipped`,
     })
   }
   return json({
     ok: true,
     batchId: batch.id,
     batchStatus: finalStatus,
-    paid: paidCount,
-    totalMinor: paidTotal,
+    ...(batchStatusWarning ? { batchStatusWarning } : {}),
+    transferred: transferredCount,
+    totalMinor: transferredTotal,
     failures,
     skipped: plan.skipped,
   })
 }
+
+// Re-exported so callers/tests can reference the gate explicitly.
+export { FINANCE_ROLES }
