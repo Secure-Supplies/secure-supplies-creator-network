@@ -6,6 +6,12 @@ import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
  *   estimated → attributed → pending_payment → held → approved → payable
  * Hold periods: 30–45 days standard web, up to 90 days for iOS-related
  * transactions. Runs daily via scheduled-commission-finalize.
+ *
+ * Auth note: this handler intentionally has NO requireStaff gate. It takes
+ * no request and no caller-supplied input of any kind — its only caller is
+ * scheduled-commission-finalize (Netlify cron), where no staff token
+ * exists. There is no body ID here to distrust; the audit entry is
+ * recorded as actor 'system'.
  */
 export default async () => {
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Commission finalization')

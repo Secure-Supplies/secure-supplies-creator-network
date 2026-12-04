@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
+import { requireStaff } from '../lib/staffAuth'
 
 const scoreSchema = z.object({
   originality: z.number().int().min(0).max(20),
@@ -13,7 +14,6 @@ const scoreSchema = z.object({
 
 const bodySchema = z.object({
   submissionId: z.string().uuid(),
-  reviewerId: z.string().uuid(),
   decision: z.enum(['approved', 'rejected', 'changes_requested']),
   score: scoreSchema.optional(),
   note: z.string().max(2000).optional(),
@@ -28,13 +28,17 @@ export default async (req: Request) => {
   if (!parsed.success) return json({ ok: false, error: 'validation_failed' }, 400)
   const b = parsed.data
 
+  // Reviewer identity comes from the verified staff token, never the body.
+  const staff = await requireStaff(req)
+  if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
+
   const db = serviceClient()
   const { error } = await db
     .from('content_submissions')
     .update({
       status: b.decision,
       review_score: b.score ?? null,
-      reviewed_by: b.reviewerId,
+      reviewed_by: staff.id,
       reviewed_at: new Date().toISOString(),
     })
     .eq('id', b.submissionId)
@@ -42,7 +46,8 @@ export default async (req: Request) => {
   if (error) return json({ ok: false, error: error.message }, 500)
 
   await auditLog({
-    actorId: b.reviewerId,
+    actorId: staff.id,
+    actorRole: staff.role,
     action: `submission_${b.decision}`,
     entityTable: 'content_submissions',
     entityId: b.submissionId,

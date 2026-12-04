@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
+import { requireStaff } from '../lib/staffAuth'
 
 const bodySchema = z.object({
   code: z.string().min(2).max(64),
@@ -22,6 +23,11 @@ export default async (req: Request) => {
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ ok: false, error: 'validation_failed' }, 400)
+
+  // Staff-only: the acting identity comes from the verified token, never the body.
+  const staff = await requireStaff(req)
+  if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
+
   const db = serviceClient()
 
   const { data: affiliate } = await db
@@ -57,6 +63,12 @@ export default async (req: Request) => {
     .select('id')
     .single()
   if (error) return json({ ok: false, error: error.message }, 500)
-  await auditLog({ action: 'map_discount_code', entityTable: 'discount_codes', entityId: data.id })
+  await auditLog({
+    actorId: staff.id,
+    actorRole: staff.role,
+    action: 'map_discount_code',
+    entityTable: 'discount_codes',
+    entityId: data.id,
+  })
   return json({ ok: true, id: data.id })
 }
