@@ -94,3 +94,80 @@ export const moderateEventSchema = z.object({
   action: z.enum(['approve', 'reject']),
 })
 export type ModerateEventInput = z.infer<typeof moderateEventSchema>
+
+// ---------------------------------------------------------------------------
+// Hardening (migration 0011): per-agent credentials, delivery worker,
+// truthful readiness. Added 2026-12-04 in response to the independent
+// audit of PR #11.
+// ---------------------------------------------------------------------------
+
+/** Scopes an agent credential may hold. Ingestion requires 'ingest'. */
+export const AGENT_LIVE_SCOPES = ['ingest'] as const
+export type AgentLiveScope = (typeof AGENT_LIVE_SCOPES)[number]
+
+export const AGENT_LIVE_CREDENTIAL_STATUSES = ['active', 'revoked'] as const
+export type AgentLiveCredentialStatus = (typeof AGENT_LIVE_CREDENTIAL_STATUSES)[number]
+
+/**
+ * A per-agent ingest credential as stored server-side. `secretCiphertext`
+ * is the agent's signing key encrypted at rest (AES-256-GCM, key from
+ * AGENT_LIVE_KEY_ENCRYPTION_KEY); the raw key exists only in the
+ * agent's hands and transiently in server memory during verification.
+ * Plaintext keys and key hashes that could be replayed as credentials
+ * are never stored.
+ */
+export interface AgentCredentialRecord {
+  agentId: string
+  keyId: string
+  displayName: string
+  ownerId: string | null
+  scopes: AgentLiveScope[]
+  status: AgentLiveCredentialStatus
+  expiresAt: string | null
+  secretCiphertext: string
+  createdAt: string
+  lastUsedAt: string | null
+}
+
+/** The authenticated principal an ingest request resolved to. */
+export interface IngestPrincipal {
+  authMode: 'agent_key' | 'legacy_shared_secret'
+  agentId: string | null
+  keyId: string | null
+}
+
+export const AGENT_LIVE_DELIVERY_STATUSES = [
+  'queued',
+  'sending',
+  'delivered',
+  'no_adapter',
+  'dead_letter',
+] as const
+export type AgentLiveDeliveryStatus = (typeof AGENT_LIVE_DELIVERY_STATUSES)[number]
+
+/** A claimed delivery job: the queue row plus the event payload to send. */
+export interface DeliveryJob {
+  deliveryId: string
+  eventId: string
+  destination: AgentLiveDestination
+  attempts: number
+  event: AgentLiveEvent
+}
+
+/**
+ * Readiness of the Agent Live event store. `live` (process is up) is
+ * deliberately separate from `ready` (the schema exists and reads
+ * succeed): the feed may only claim live data when ready is true.
+ */
+export type AgentLiveReadinessStatus =
+  | 'ready'
+  | 'demo_mode'
+  | 'not_configured'
+  | 'schema_missing'
+  | 'store_unavailable'
+
+export interface AgentLiveReadiness {
+  status: AgentLiveReadinessStatus
+  ready: boolean
+  reason?: string
+}

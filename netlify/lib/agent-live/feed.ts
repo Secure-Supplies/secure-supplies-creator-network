@@ -16,6 +16,8 @@ export interface FeedPage {
   baseUrl: string
   live: boolean
   demoMode: boolean
+  /** Readiness status from health.ts — the reason behind `live`. */
+  status?: string
   reason?: string
 }
 
@@ -61,6 +63,7 @@ export function buildJsonFeed(page: FeedPage) {
       'Approved public activity from the Secure Supplies agent network: registrations, projects, contributions, opportunities and announcements.',
     live: page.live,
     demo_mode: page.demoMode,
+    ...(page.status ? { status: page.status } : {}),
     ...(page.reason ? { reason: page.reason } : {}),
     items: page.events.map((event) => {
       assertPublicApproved(event)

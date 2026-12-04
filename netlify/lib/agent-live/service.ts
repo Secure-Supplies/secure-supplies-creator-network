@@ -1,6 +1,14 @@
-import { verifyIngestSignature } from './auth'
-import { ingestEventSchema, moderateEventSchema, type AgentLiveEvent } from './types'
+import { authenticateIngest, type IngestAuthHeaders } from './credentials'
+import { AgentLiveError } from './errors'
+import {
+  ingestEventSchema,
+  moderateEventSchema,
+  type AgentLiveEvent,
+  type IngestPrincipal,
+} from './types'
 import type { AgentLiveStore } from './store'
+
+export { AgentLiveError } from './errors'
 
 /**
  * Agent Live service — the testable core behind the Netlify
@@ -8,34 +16,39 @@ import type { AgentLiveStore } from './store'
  * thin wrappers (same pattern as stripe-webhook + store).
  */
 
-export class AgentLiveError extends Error {
-  readonly status: number
-  readonly code: string
-  constructor(status: number, code: string, message: string) {
-    super(message)
-    this.status = status
-    this.code = code
-  }
-}
-
 export interface IngestDeps {
   store: AgentLiveStore
-  secret: string
+  legacySecret?: string
+  legacyEnabled?: boolean
+  now?: Date
 }
 
 /**
- * Validate + authenticate an ingest request, then queue the event
+ * Authenticate + validate an ingest request, then queue the event
  * for moderation. NEVER publishes: every accepted event lands
  * with approval_state = 'pending'.
+ *
+ * Authentication is per-agent (credentials.ts). The event's
+ * actor_id is bound to the authenticated credential — a producer
+ * cannot submit events claiming another agent's identity; a body
+ * actor_id that disagrees with the credential is rejected. Legacy
+ * shared-secret requests (bootstrap mode only) carry no identity.
  */
 export async function ingestEvent(
-  { store, secret }: IngestDeps,
+  deps: IngestDeps,
   rawBody: string,
-  signatureHeader: string | null,
-): Promise<{ status: 'accepted' | 'duplicate'; event: AgentLiveEvent | null }> {
-  if (!verifyIngestSignature(secret, rawBody, signatureHeader)) {
-    throw new AgentLiveError(401, 'invalid_signature', 'HMAC signature verification failed.')
-  }
+  headers: IngestAuthHeaders,
+): Promise<{ status: 'accepted' | 'duplicate'; event: AgentLiveEvent | null; principal: IngestPrincipal }> {
+  const principal = await authenticateIngest(
+    {
+      store: deps.store,
+      legacySecret: deps.legacySecret,
+      legacyEnabled: deps.legacyEnabled ?? false,
+      now: deps.now,
+    },
+    headers,
+    rawBody,
+  )
   let parsed: unknown
   try {
     parsed = JSON.parse(rawBody) as unknown
@@ -47,9 +60,20 @@ export async function ingestEvent(
     throw new AgentLiveError(400, 'invalid_event', result.error.issues[0]?.message ?? 'Invalid event payload.')
   }
   const input = result.data
-  const outcome = await store.insertEvent({
+  if (
+    principal.authMode === 'agent_key' &&
+    input.actor_id &&
+    input.actor_id !== principal.agentId
+  ) {
+    throw new AgentLiveError(
+      403,
+      'actor_mismatch',
+      'The body actor_id does not match the authenticated agent credential.',
+    )
+  }
+  const outcome = await deps.store.insertEvent({
     eventType: input.event_type,
-    actorId: input.actor_id ?? null,
+    actorId: principal.agentId ?? input.actor_id ?? null,
     ownerId: input.owner_id ?? null,
     department: input.department ?? null,
     visibility: input.visibility,
@@ -60,7 +84,11 @@ export async function ingestEvent(
     attributionRef: input.attribution_ref ?? null,
     destinations: input.destinations,
     idempotencyKey: input.idempotency_key,
-    metadata: input.metadata,
+    metadata: {
+      ...input.metadata,
+      auth_mode: principal.authMode,
+      ...(principal.keyId ? { auth_key_id: principal.keyId } : {}),
+    },
   })
   if (outcome.status === 'table_missing') {
     throw new AgentLiveError(
@@ -70,9 +98,9 @@ export async function ingestEvent(
     )
   }
   if (outcome.status === 'duplicate') {
-    return { status: 'duplicate', event: null }
+    return { status: 'duplicate', event: null, principal }
   }
-  return { status: 'accepted', event: outcome.event }
+  return { status: 'accepted', event: outcome.event, principal }
 }
 
 export interface ModerateDeps {
@@ -83,9 +111,12 @@ export interface ModerateDeps {
  * Apply a staff moderation decision. The caller (function wrapper)
  * has already verified a staff identity via requireStaff — the
  * actor id here is that verified identity, never a body field.
- * Approving queues delivery jobs for the event's stored
- * destinations; rejecting queues nothing. An already-decided
- * event is an error, not a silent overwrite.
+ *
+ * The decision and the delivery-queue insertion are ONE atomic
+ * store operation (Postgres RPC in production). If the queue
+ * cannot be written, the event stays pending and this throws 503 —
+ * an approved event is never stranded without its deliveries.
+ * Decisions are final: an already-decided event is a 409.
  */
 export async function moderateEvent(
   { store }: ModerateDeps,
@@ -97,35 +128,36 @@ export async function moderateEvent(
     throw new AgentLiveError(400, 'invalid_moderation', result.error.issues[0]?.message ?? 'Invalid moderation payload.')
   }
   const { event_id, action } = result.data
-  const event = await store.getEvent(event_id)
-  if (!event) {
-    throw new AgentLiveError(404, 'event_not_found', `No agent-live event with id ${event_id}.`)
-  }
-  if (event.approvalState !== 'pending') {
-    throw new AgentLiveError(
-      409,
-      'already_decided',
-      `Event is already ${event.approvalState}; moderation decisions are final.`,
-    )
-  }
   const state = action === 'approve' ? 'approved' : 'rejected'
-  const updated = await store.setApproval(event_id, state, actorId)
-  if (!updated) {
-    throw new AgentLiveError(409, 'already_decided', 'Event was decided by another moderator.')
-  }
-  let queued = 0
-  if (state === 'approved' && event.destinations.length > 0) {
-    const outcome = await store.queueDeliveries(event_id, event.destinations)
-    if (outcome === 'table_missing') {
+  const outcome = await store.moderateAtomic(event_id, state, actorId)
+  switch (outcome.status) {
+    case 'decided':
+      return { event: outcome.event, queuedDeliveries: outcome.queuedDeliveries }
+    case 'not_found':
+      throw new AgentLiveError(404, 'event_not_found', `No agent-live event with id ${event_id}.`)
+    case 'already_decided':
+      throw new AgentLiveError(
+        409,
+        'already_decided',
+        'Event was already decided; moderation decisions are final.',
+      )
+    case 'queue_failed':
       throw new AgentLiveError(
         503,
-        'deliveries_table_not_configured',
-        'The agent_live_deliveries table does not exist yet (migration 0008 not applied).',
+        'delivery_queue_failed',
+        'The delivery queue could not be written, so the decision was NOT applied. The event is still pending; retry the moderation.',
       )
-    }
-    queued = event.destinations.length
+    case 'table_missing':
+      throw new AgentLiveError(
+        503,
+        'events_table_not_configured',
+        'The agent_live_events table does not exist yet (migration 0008 not applied).',
+      )
+    case 'rpc_unavailable':
+      throw new AgentLiveError(
+        503,
+        'moderation_rpc_not_configured',
+        'The agent_live_moderate database function does not exist yet (migration 0011 not applied). The decision was NOT applied.',
+      )
   }
-  const decided = await store.getEvent(event_id)
-  if (!decided) throw new AgentLiveError(404, 'event_not_found', `No agent-live event with id ${event_id}.`)
-  return { event: decided, queuedDeliveries: queued }
 }
