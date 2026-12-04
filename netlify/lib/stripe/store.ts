@@ -13,7 +13,7 @@
  * implementations report 'duplicate' instead of double-writing.
  */
 import { serviceClient } from '../supabase'
-import { DEFAULT_RATE_TABLE, type AffiliateRecord, type CommissionEntryRecord, type ConnectAccountRecord, type NewCommissionEntry, type ProductLine, type RateTable } from './types'
+import { DEFAULT_RATE_TABLE, type AffiliateRecord, type CommissionEntryRecord, type ConnectAccountRecord, type NewCommissionEntry, type NewCommissionReversal, type ProductLine, type RateTable } from './types'
 
 export interface PayoutBatchRecord {
   id: string
@@ -24,18 +24,42 @@ export interface PayoutBatchRecord {
 }
 
 export interface StripeStore {
-  /** Returns 'recorded' for a new event, 'duplicate' if already seen. */
+  /**
+   * Returns 'recorded' for a new event, 'duplicate' if already fully
+   * processed, 'retry' if the event row exists but was never marked
+   * processed (a previous attempt failed mid-flight). A 'retry' MUST
+   * be processed again — treating it as a duplicate would silently
+   * drop an event whose commission was never recorded.
+   */
   recordWebhookEvent(input: {
     eventId: string
     eventType: string
     rawPayload: unknown
-  }): Promise<'recorded' | 'duplicate'>
+  }): Promise<'recorded' | 'duplicate' | 'retry'>
   markWebhookEventProcessed(eventId: string, processingError?: string): Promise<void>
+  /**
+   * Records a processing failure WITHOUT marking the event processed,
+   * so a later redelivery is treated as a retry, not a duplicate.
+   */
+  markWebhookEventFailed(eventId: string, processingError: string): Promise<void>
   findAffiliateByPartnerCode(partnerCode: string): Promise<AffiliateRecord | null>
   findAffiliateByProfileId(profileId: string): Promise<AffiliateRecord | null>
   loadRateTable(): Promise<RateTable>
   /** Returns 'recorded' for a new entry, 'duplicate' if the event already produced one. */
   recordCommissionEntry(entry: NewCommissionEntry): Promise<'recorded' | 'duplicate'>
+  /** Most recent confirmed/transferred commission for a Stripe object id (charge/payment intent). */
+  findCommissionByStripeObjectId(stripeObjectId: string): Promise<CommissionEntryRecord | null>
+  /** Prior reversal/reinstatement rows linked to one commission entry. */
+  listReversalsForEntry(entryId: string): Promise<CommissionEntryRecord[]>
+  /**
+   * Records a compensating entry (negative for refund/chargeback,
+   * positive for a won-dispute reinstatement). Returns 'duplicate'
+   * when the same Stripe event already produced a reversal.
+   * Enforces the cumulative cap: total reversed commission for one
+   * entry can never exceed the original commission, and total
+   * reinstated can never exceed total reversed. Throws otherwise.
+   */
+  recordCommissionReversal(entry: NewCommissionReversal): Promise<'recorded' | 'duplicate'>
   getConnectAccountByAffiliate(affiliateId: string): Promise<ConnectAccountRecord | null>
   upsertConnectAccount(input: {
     affiliateId: string
@@ -69,6 +93,18 @@ export interface StripeStore {
     entryIds: string[]
   }): Promise<void>
   failPayoutItem(input: { itemId: string; reason: string }): Promise<void>
+  /**
+   * A Connect transfer SUCCEEDED but the ledger update that follows
+   * it failed. The item keeps its transfer id and stays 'processing'
+   * with a reconciliation reason; its entries stay ATTACHED (they
+   * are never released back to the payable pool, or a later run
+   * would pay them a second time). A human reconciles before retry.
+   */
+  markPayoutItemTransferUnreconciled(input: {
+    itemId: string
+    transferId: string
+    reason: string
+  }): Promise<void>
   updateBatchStatus(batchId: string, status: string, paidAt?: string): Promise<void>
 }
 
@@ -81,21 +117,42 @@ export class InMemoryStripeStore implements StripeStore {
   readonly commissions: CommissionEntryRecord[] = []
   readonly connectAccounts = new Map<string, ConnectAccountRecord>()
   readonly batches: PayoutBatchRecord[] = []
-  readonly payoutItems = new Map<string, { id: string; batchId: string; affiliateId: string; amountMinor: number; transferId: string | null; status: string }>()
+  readonly payoutItems = new Map<
+    string,
+    {
+      id: string
+      batchId: string
+      affiliateId: string
+      amountMinor: number
+      transferId: string | null
+      status: string
+      bankPayoutStatus: string
+      transferredAt: string | null
+      failureReason: string | null
+    }
+  >()
   private seq = 0
 
-  constructor(
-    private readonly affiliates: AffiliateRecord[] = [],
-    private readonly rates: RateTable = DEFAULT_RATE_TABLE,
-  ) {}
+  private readonly affiliates: AffiliateRecord[]
+  private readonly rates: RateTable
+
+  constructor(affiliates: AffiliateRecord[] = [], rates: RateTable = DEFAULT_RATE_TABLE) {
+    this.affiliates = affiliates
+    this.rates = rates
+  }
 
   private nextId(prefix: string): string {
     this.seq += 1
     return `${prefix}_${String(this.seq).padStart(4, '0')}`
   }
 
-  async recordWebhookEvent(input: { eventId: string; eventType: string }): Promise<'recorded' | 'duplicate'> {
-    if (this.webhookEvents.has(input.eventId)) return 'duplicate'
+  async recordWebhookEvent(input: { eventId: string; eventType: string }): Promise<'recorded' | 'duplicate' | 'retry'> {
+    const existing = this.webhookEvents.get(input.eventId)
+    if (existing) {
+      // A row that was never marked processed belongs to a failed
+      // attempt: the event must be processed again, not dropped.
+      return existing.processedAt === null ? 'retry' : 'duplicate'
+    }
     this.webhookEvents.set(input.eventId, { eventType: input.eventType, processedAt: null, processingError: null })
     return 'recorded'
   }
@@ -105,6 +162,14 @@ export class InMemoryStripeStore implements StripeStore {
     if (row) {
       row.processedAt = new Date().toISOString()
       row.processingError = processingError ?? null
+    }
+  }
+
+  async markWebhookEventFailed(eventId: string, processingError: string): Promise<void> {
+    const row = this.webhookEvents.get(eventId)
+    if (row) {
+      // Deliberately leaves processedAt null so a redelivery retries.
+      row.processingError = processingError
     }
   }
 
@@ -122,12 +187,87 @@ export class InMemoryStripeStore implements StripeStore {
 
   async recordCommissionEntry(entry: NewCommissionEntry): Promise<'recorded' | 'duplicate'> {
     if (this.commissions.some((c) => c.stripeEventId === entry.stripeEventId)) return 'duplicate'
+    // Same payment via a second event type (checkout session +
+    // payment intent) must not create a second commission.
+    if (
+      this.commissions.some(
+        (c) => c.stripeObjectId === entry.stripeObjectId && c.reversesEntryId == null,
+      )
+    ) {
+      return 'duplicate'
+    }
     this.commissions.push({
       id: this.nextId('sce'),
       ...entry,
       status: 'confirmed',
       payoutItemId: null,
     })
+    return 'recorded'
+  }
+
+  async findCommissionByStripeObjectId(stripeObjectId: string): Promise<CommissionEntryRecord | null> {
+    // The original must be findable in 'reversed' state too: a won
+    // dispute reinstates a fully-reversed commission. Only voided
+    // originals (cancelled, no money moved) are excluded, as are
+    // the reversal rows themselves.
+    const matches = this.commissions.filter(
+      (c) => c.stripeObjectId === stripeObjectId && c.reversesEntryId == null && c.status !== 'voided',
+    )
+    return matches.length > 0 ? matches[matches.length - 1] : null
+  }
+
+  async listReversalsForEntry(entryId: string): Promise<CommissionEntryRecord[]> {
+    return this.commissions.filter((c) => c.reversesEntryId === entryId)
+  }
+
+  async recordCommissionReversal(entry: NewCommissionReversal): Promise<'recorded' | 'duplicate'> {
+    if (this.commissions.some((c) => c.stripeEventId === entry.stripeEventId)) return 'duplicate'
+    const original = this.commissions.find((c) => c.id === entry.reversesEntryId)
+    if (!original) throw new Error('reversal_original_not_found')
+    if (original.affiliateId !== entry.affiliateId) throw new Error('reversal_affiliate_mismatch')
+    if (entry.commissionAmountMinor === 0) throw new Error('reversal_amount_must_not_be_zero')
+    const prior = this.commissions.filter((c) => c.reversesEntryId === entry.reversesEntryId)
+    const reversedSoFar = prior
+      .filter((c) => c.commissionAmountMinor < 0)
+      .reduce((sum, c) => sum + Math.abs(c.commissionAmountMinor), 0)
+    const reinstatedSoFar = prior
+      .filter((c) => c.commissionAmountMinor > 0)
+      .reduce((sum, c) => sum + c.commissionAmountMinor, 0)
+    if (entry.commissionAmountMinor < 0) {
+      if (reversedSoFar + Math.abs(entry.commissionAmountMinor) > original.commissionAmountMinor) {
+        throw new Error('reversal_exceeds_original_commission')
+      }
+    } else if (reinstatedSoFar + entry.commissionAmountMinor > reversedSoFar) {
+      throw new Error('reinstatement_exceeds_reversed_amount')
+    }
+    this.commissions.push({
+      id: this.nextId('sce'),
+      stripeEventId: entry.stripeEventId,
+      stripeObjectId: entry.stripeObjectId,
+      affiliateId: entry.affiliateId,
+      tenantId: entry.tenantId,
+      productLine: entry.productLine,
+      currency: entry.currency,
+      grossAmountMinor: entry.grossAmountMinor,
+      rateBps: entry.rateBps,
+      rateVersion: entry.rateVersion,
+      commissionAmountMinor: entry.commissionAmountMinor,
+      // Compensating rows stay 'confirmed' so payout planning nets
+      // them against the original (see planPayouts); only the
+      // ORIGINAL flips to 'reversed' once fully clawed back.
+      status: 'confirmed',
+      payoutItemId: null,
+      reversesEntryId: entry.reversesEntryId,
+    })
+    const netReversed =
+      reversedSoFar +
+      (entry.commissionAmountMinor < 0 ? Math.abs(entry.commissionAmountMinor) : 0) -
+      (reinstatedSoFar + (entry.commissionAmountMinor > 0 ? entry.commissionAmountMinor : 0))
+    if (netReversed >= original.commissionAmountMinor) {
+      original.status = 'reversed'
+    } else if (netReversed === 0) {
+      original.status = 'confirmed'
+    }
     return 'recorded'
   }
 
@@ -198,33 +338,70 @@ export class InMemoryStripeStore implements StripeStore {
       amountMinor: input.amountMinor,
       transferId: null,
       status: 'processing',
+      bankPayoutStatus: 'pending',
+      transferredAt: null,
+      failureReason: null,
     })
     return { id }
   }
 
   async attachEntriesToPayoutItem(entryIds: string[], payoutItemId: string): Promise<void> {
-    for (const entry of this.commissions) {
-      if (entryIds.includes(entry.id)) entry.payoutItemId = payoutItemId
+    // Compare-and-set claim: only confirmed, unattached entries can
+    // be claimed. A concurrent run that already claimed a row makes
+    // the count mismatch, and the whole attach fails instead of
+    // double-paying the same commission.
+    const claimable = this.commissions.filter(
+      (c) => entryIds.includes(c.id) && c.status === 'confirmed' && c.payoutItemId === null,
+    )
+    if (claimable.length !== entryIds.length) {
+      throw new Error('payout_entries_already_claimed')
     }
+    for (const entry of claimable) entry.payoutItemId = payoutItemId
   }
 
   async completePayoutItem(input: { itemId: string; transferId: string; entryIds: string[] }): Promise<void> {
     const item = this.payoutItems.get(input.itemId)
     if (item) {
       item.transferId = input.transferId
-      item.status = 'paid'
+      // The transfer reached the connected Stripe balance. That is
+      // NOT a bank payout: status is 'transferred' and the bank
+      // payout remains 'pending' until a reconciliation step
+      // confirms settlement (migration 0010).
+      item.status = 'transferred'
+      item.bankPayoutStatus = 'pending'
+      item.transferredAt = new Date().toISOString()
     }
     for (const entry of this.commissions) {
-      if (input.entryIds.includes(entry.id)) entry.status = 'paid'
+      if (input.entryIds.includes(entry.id)) entry.status = 'transferred'
     }
   }
 
-  async failPayoutItem(input: { itemId: string }): Promise<void> {
+  async failPayoutItem(input: { itemId: string; reason: string }): Promise<void> {
     const item = this.payoutItems.get(input.itemId)
-    if (item) item.status = 'failed'
+    if (item) {
+      item.status = 'failed'
+      item.failureReason = input.reason
+    }
     for (const entry of this.commissions) {
       if (entry.payoutItemId === input.itemId) entry.payoutItemId = null
     }
+  }
+
+  async markPayoutItemTransferUnreconciled(input: {
+    itemId: string
+    transferId: string
+    reason: string
+  }): Promise<void> {
+    const item = this.payoutItems.get(input.itemId)
+    if (item) {
+      item.transferId = input.transferId
+      item.status = 'processing'
+      item.bankPayoutStatus = 'pending'
+      item.transferredAt = new Date().toISOString()
+      item.failureReason = input.reason
+    }
+    // Entries stay attached to this item on purpose: they must not
+    // return to the payable pool or a later run would pay them twice.
   }
 
   async updateBatchStatus(batchId: string, status: string): Promise<void> {
@@ -261,12 +438,50 @@ function toConnectAccount(row: ConnectAccountRow): ConnectAccountRecord {
   }
 }
 
+function toCommissionEntry(row: Record<string, unknown>): CommissionEntryRecord {
+  return {
+    id: row.id as string,
+    stripeEventId: row.stripe_event_id as string,
+    stripeObjectId: row.stripe_object_id as string,
+    affiliateId: row.affiliate_id as string,
+    tenantId: (row.tenant_id as string | null) ?? null,
+    productLine: row.product_line as ProductLine,
+    currency: row.currency as string,
+    grossAmountMinor: row.gross_amount_minor as number,
+    rateBps: row.rate_bps as number,
+    rateVersion: row.rate_version as number,
+    commissionAmountMinor: row.commission_amount_minor as number,
+    status: row.status as CommissionEntryRecord['status'],
+    payoutItemId: (row.payout_item_id as string | null) ?? null,
+    reversesEntryId: (row.reverses_entry_id as string | null) ?? null,
+  }
+}
+
+/**
+ * Build a rate table from database rows. Throws on an empty table:
+ * live code must never silently fall back to hard-coded rates when
+ * the approved rate configuration is missing.
+ */
+export function rateTableFromRows(
+  rows: readonly { product_line: string; rate_bps: number; version: number }[] | null,
+): RateTable {
+  const table = new Map<ProductLine, { productLine: ProductLine; rateBps: number; version: number }>()
+  for (const row of rows ?? []) {
+    const line = row.product_line as ProductLine
+    if (!table.has(line)) {
+      table.set(line, { productLine: line, rateBps: row.rate_bps, version: row.version })
+    }
+  }
+  if (table.size === 0) throw new Error('stripe_product_line_rates is empty: no approved rates configured')
+  return table as RateTable
+}
+
 export class SupabaseStripeStore implements StripeStore {
   async recordWebhookEvent(input: {
     eventId: string
     eventType: string
     rawPayload: unknown
-  }): Promise<'recorded' | 'duplicate'> {
+  }): Promise<'recorded' | 'duplicate' | 'retry'> {
     const { error } = await serviceClient().from('webhook_events').insert({
       source: 'stripe',
       event_type: input.eventType,
@@ -275,18 +490,39 @@ export class SupabaseStripeStore implements StripeStore {
       raw_payload: input.rawPayload as Record<string, unknown>,
     })
     if (error) {
-      if (error.code === '23505') return 'duplicate'
+      if (error.code === '23505') {
+        // Already seen: fully processed rows are duplicates, but a
+        // row that was never marked processed belongs to a failed
+        // attempt and must be retried, not dropped.
+        const { data } = await serviceClient()
+          .from('webhook_events')
+          .select('processed_at')
+          .eq('source', 'stripe')
+          .eq('external_event_id', input.eventId)
+          .maybeSingle()
+        return data?.processed_at ? 'duplicate' : 'retry'
+      }
       throw new Error(`webhook_events insert failed: ${error.message}`)
     }
     return 'recorded'
   }
 
   async markWebhookEventProcessed(eventId: string, processingError?: string): Promise<void> {
-    await serviceClient()
+    const { error } = await serviceClient()
       .from('webhook_events')
       .update({ processed_at: new Date().toISOString(), processing_error: processingError ?? null })
       .eq('source', 'stripe')
       .eq('external_event_id', eventId)
+    if (error) throw new Error(`webhook_events mark-processed failed: ${error.message}`)
+  }
+
+  async markWebhookEventFailed(eventId: string, processingError: string): Promise<void> {
+    const { error } = await serviceClient()
+      .from('webhook_events')
+      .update({ processing_error: processingError })
+      .eq('source', 'stripe')
+      .eq('external_event_id', eventId)
+    if (error) throw new Error(`webhook_events mark-failed failed: ${error.message}`)
   }
 
   async findAffiliateByPartnerCode(partnerCode: string): Promise<AffiliateRecord | null> {
@@ -309,23 +545,35 @@ export class SupabaseStripeStore implements StripeStore {
     return { id: data.id, partnerCode: data.partner_code, profileId: data.profile_id, status: data.status }
   }
 
+  /**
+   * Fail closed: in live mode rates come from the database. A query
+   * error or an empty rate table is a configuration failure, not a
+   * reason to silently pay default rates. Demo/test code uses
+   * InMemoryStripeStore (which carries DEFAULT_RATE_TABLE) instead.
+   */
   async loadRateTable(): Promise<RateTable> {
     const { data, error } = await serviceClient()
       .from('stripe_product_line_rates')
       .select('product_line, rate_bps, version, effective_from')
       .order('effective_from', { ascending: false })
-    if (error || !data) return DEFAULT_RATE_TABLE
-    const table = new Map()
-    for (const row of data) {
-      const line = row.product_line as ProductLine
-      if (!table.has(line)) {
-        table.set(line, { productLine: line, rateBps: row.rate_bps, version: row.version })
-      }
-    }
-    return table.size > 0 ? (table as RateTable) : DEFAULT_RATE_TABLE
+    if (error) throw new Error(`stripe_product_line_rates read failed: ${error.message}`)
+    return rateTableFromRows(data)
   }
 
   async recordCommissionEntry(entry: NewCommissionEntry): Promise<'recorded' | 'duplicate'> {
+    // Second dedupe key: the canonical payment id. A Stripe Checkout
+    // payment produces BOTH checkout.session.completed and
+    // payment_intent.succeeded for the same payment intent; the
+    // event-id uniqueness alone would record two commissions for one
+    // payment. (Migration 0010 adds a partial unique index on
+    // stripe_object_id for non-reversal rows to close the race.)
+    const { data: existing } = await serviceClient()
+      .from('stripe_commission_entries')
+      .select('id')
+      .eq('stripe_object_id', entry.stripeObjectId)
+      .is('reverses_entry_id', null)
+      .maybeSingle()
+    if (existing) return 'duplicate'
     const { error } = await serviceClient().from('stripe_commission_entries').insert({
       stripe_event_id: entry.stripeEventId,
       stripe_object_id: entry.stripeObjectId,
@@ -342,6 +590,98 @@ export class SupabaseStripeStore implements StripeStore {
     if (error) {
       if (error.code === '23505') return 'duplicate'
       throw new Error(`stripe_commission_entries insert failed: ${error.message}`)
+    }
+    return 'recorded'
+  }
+
+  async findCommissionByStripeObjectId(stripeObjectId: string): Promise<CommissionEntryRecord | null> {
+    const { data } = await serviceClient()
+      .from('stripe_commission_entries')
+      .select('*')
+      .eq('stripe_object_id', stripeObjectId)
+      .is('reverses_entry_id', null)
+      // 'reversed' originals must stay findable: a won dispute
+      // reinstates them. Only 'voided' originals are excluded.
+      .in('status', ['confirmed', 'transferred', 'paid', 'reversed'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    return data ? toCommissionEntry(data) : null
+  }
+
+  async listReversalsForEntry(entryId: string): Promise<CommissionEntryRecord[]> {
+    const { data } = await serviceClient()
+      .from('stripe_commission_entries')
+      .select('*')
+      .eq('reverses_entry_id', entryId)
+      .order('created_at', { ascending: true })
+    return (data ?? []).map((row) => toCommissionEntry(row))
+  }
+
+  async recordCommissionReversal(entry: NewCommissionReversal): Promise<'recorded' | 'duplicate'> {
+    const { data: existing } = await serviceClient()
+      .from('stripe_commission_entries')
+      .select('id')
+      .eq('stripe_event_id', entry.stripeEventId)
+      .maybeSingle()
+    if (existing) return 'duplicate'
+    const db = serviceClient()
+    const { data: original, error: originalError } = await db
+      .from('stripe_commission_entries')
+      .select('*')
+      .eq('id', entry.reversesEntryId)
+      .single()
+    if (originalError || !original) throw new Error('reversal_original_not_found')
+    if (original.affiliate_id !== entry.affiliateId) throw new Error('reversal_affiliate_mismatch')
+    if (entry.commissionAmountMinor === 0) throw new Error('reversal_amount_must_not_be_zero')
+    const prior = await this.listReversalsForEntry(entry.reversesEntryId)
+    const reversedSoFar = prior
+      .filter((c) => c.commissionAmountMinor < 0)
+      .reduce((sum, c) => sum + Math.abs(c.commissionAmountMinor), 0)
+    const reinstatedSoFar = prior
+      .filter((c) => c.commissionAmountMinor > 0)
+      .reduce((sum, c) => sum + c.commissionAmountMinor, 0)
+    if (entry.commissionAmountMinor < 0) {
+      if (reversedSoFar + Math.abs(entry.commissionAmountMinor) > original.commission_amount_minor) {
+        throw new Error('reversal_exceeds_original_commission')
+      }
+    } else if (reinstatedSoFar + entry.commissionAmountMinor > reversedSoFar) {
+      throw new Error('reinstatement_exceeds_reversed_amount')
+    }
+    const { error } = await db.from('stripe_commission_entries').insert({
+      stripe_event_id: entry.stripeEventId,
+      stripe_object_id: entry.stripeObjectId,
+      affiliate_id: entry.affiliateId,
+      tenant_id: entry.tenantId,
+      product_line: entry.productLine,
+      currency: entry.currency,
+      gross_amount_minor: entry.grossAmountMinor,
+      rate_bps: entry.rateBps,
+      rate_version: entry.rateVersion,
+      commission_amount_minor: entry.commissionAmountMinor,
+      status: 'confirmed',
+      reverses_entry_id: entry.reversesEntryId,
+    })
+    if (error) {
+      if (error.code === '23505') return 'duplicate'
+      throw new Error(`stripe_commission_entries reversal insert failed: ${error.message}`)
+    }
+    const netReversed =
+      reversedSoFar +
+      (entry.commissionAmountMinor < 0 ? Math.abs(entry.commissionAmountMinor) : 0) -
+      (reinstatedSoFar + (entry.commissionAmountMinor > 0 ? entry.commissionAmountMinor : 0))
+    const nextStatus =
+      netReversed >= original.commission_amount_minor
+        ? 'reversed'
+        : netReversed === 0
+          ? 'confirmed'
+          : original.status
+    if (nextStatus !== original.status) {
+      const { error: updateError } = await db
+        .from('stripe_commission_entries')
+        .update({ status: nextStatus })
+        .eq('id', original.id)
+      if (updateError) throw new Error(`reversal original status update failed: ${updateError.message}`)
     }
     return 'recorded'
   }
@@ -405,6 +745,7 @@ export class SupabaseStripeStore implements StripeStore {
       commissionAmountMinor: row.commission_amount_minor,
       status: row.status,
       payoutItemId: row.payout_item_id,
+      reversesEntryId: row.reverses_entry_id ?? null,
     }))
   }
 
@@ -472,10 +813,26 @@ export class SupabaseStripeStore implements StripeStore {
 
   async attachEntriesToPayoutItem(entryIds: string[], payoutItemId: string): Promise<void> {
     if (entryIds.length === 0) return
-    await serviceClient()
+    const db = serviceClient()
+    // Compare-and-set claim: only confirmed, unattached entries can
+    // be claimed. If fewer rows match than requested, another run
+    // already claimed some — undo any partial claim and fail loudly
+    // instead of double-paying.
+    const { data, error } = await db
       .from('stripe_commission_entries')
       .update({ payout_item_id: payoutItemId })
       .in('id', entryIds)
+      .eq('status', 'confirmed')
+      .is('payout_item_id', null)
+      .select('id')
+    if (error) throw new Error(`payout entry claim failed: ${error.message}`)
+    if ((data ?? []).length !== entryIds.length) {
+      await db
+        .from('stripe_commission_entries')
+        .update({ payout_item_id: null })
+        .eq('payout_item_id', payoutItemId)
+      throw new Error('payout_entries_already_claimed')
+    }
   }
 
   async completePayoutItem(input: {
@@ -484,36 +841,65 @@ export class SupabaseStripeStore implements StripeStore {
     entryIds: string[]
   }): Promise<void> {
     const db = serviceClient()
-    await db
+    const { error: itemError } = await db
       .from('stripe_payout_items')
-      .update({ stripe_transfer_id: input.transferId, status: 'paid' })
+      .update({
+        stripe_transfer_id: input.transferId,
+        status: 'transferred',
+        bank_payout_status: 'pending',
+        transferred_at: new Date().toISOString(),
+      })
       .eq('id', input.itemId)
+    if (itemError) throw new Error(`payout item completion failed: ${itemError.message}`)
     if (input.entryIds.length > 0) {
-      await db
+      const { error: entriesError } = await db
         .from('stripe_commission_entries')
-        .update({ status: 'paid' })
+        .update({ status: 'transferred' })
         .in('id', input.entryIds)
         .eq('payout_item_id', input.itemId)
+      if (entriesError) throw new Error(`payout entries completion failed: ${entriesError.message}`)
     }
   }
 
   async failPayoutItem(input: { itemId: string; reason: string }): Promise<void> {
     const db = serviceClient()
-    await db
+    const { error: itemError } = await db
       .from('stripe_payout_items')
       .update({ status: 'failed', failure_reason: input.reason })
       .eq('id', input.itemId)
-    await db
+    if (itemError) throw new Error(`payout item failure marking failed: ${itemError.message}`)
+    const { error: entriesError } = await db
       .from('stripe_commission_entries')
       .update({ payout_item_id: null })
       .eq('payout_item_id', input.itemId)
       .eq('status', 'confirmed')
+    if (entriesError) throw new Error(`payout entries release failed: ${entriesError.message}`)
+  }
+
+  async markPayoutItemTransferUnreconciled(input: {
+    itemId: string
+    transferId: string
+    reason: string
+  }): Promise<void> {
+    const db = serviceClient()
+    const { error } = await db
+      .from('stripe_payout_items')
+      .update({
+        stripe_transfer_id: input.transferId,
+        status: 'processing',
+        bank_payout_status: 'pending',
+        transferred_at: new Date().toISOString(),
+        failure_reason: input.reason,
+      })
+      .eq('id', input.itemId)
+    if (error) throw new Error(`payout item unreconciled marking failed: ${error.message}`)
   }
 
   async updateBatchStatus(batchId: string, status: string, paidAt?: string): Promise<void> {
-    await serviceClient()
+    const { error } = await serviceClient()
       .from('stripe_payout_batches')
       .update({ status, ...(paidAt ? { paid_at: paidAt } : {}) })
       .eq('id', batchId)
+    if (error) throw new Error(`payout batch status update failed: ${error.message}`)
   }
 }

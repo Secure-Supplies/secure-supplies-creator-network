@@ -171,9 +171,12 @@ describe('stripe-webhook handler', () => {
 
   it('applies the 40% book rate and 50% Pro Collection rate', async () => {
     const { store, provider } = setup()
-    const book = checkoutEvent({ metadata: { product_line: 'book' } }, 'evt_book')
+    // Distinct checkout sessions: one session id is one payment, so
+    // two purchases need two session ids (the canonical dedupe
+    // treats a repeated session id as the same payment).
+    const book = checkoutEvent({ id: 'cs_book', metadata: { product_line: 'book' } }, 'evt_book')
     await webhookHandler(signedRequest(book), { store, provider })
-    const pro = checkoutEvent({ metadata: { product_line: 'pro_collection' } }, 'evt_pro')
+    const pro = checkoutEvent({ id: 'cs_pro', metadata: { product_line: 'pro_collection' } }, 'evt_pro')
     await webhookHandler(signedRequest(pro), { store, provider })
     expect(store.commissions.map((c) => c.commissionAmountMinor)).toEqual([4000, 5000])
   })
@@ -365,7 +368,7 @@ describe('stripe-autopay-run handler', () => {
     })
   }
 
-  it('pays the confirmed balance via a Connect transfer and marks entries paid', async () => {
+  it('pays the confirmed balance via a Connect transfer and marks entries transferred (not bank-paid)', async () => {
     const { store, provider, staff } = await setup()
     const res = await autopayHandler(
       runRequest({ currency: 'USD', batchReference: 'AUTO-2026-12-04', humanApproved: true }),
@@ -373,18 +376,22 @@ describe('stripe-autopay-run handler', () => {
     )
     const body = await res.json()
     expect(body.ok).toBe(true)
-    expect(body.paid).toBe(1)
+    expect(body.transferred).toBe(1)
+    expect(body.batchStatus).toBe('transferred')
     expect(body.totalMinor).toBe(8000)
     expect(provider.transfers).toHaveLength(1)
     expect(provider.transfers[0].amountMinor).toBe(8000)
-    expect(store.commissions[0].status).toBe('paid')
+    expect(store.commissions[0].status).toBe('transferred')
+    const item = [...store.payoutItems.values()][0]
+    expect(item.status).toBe('transferred')
+    expect(item.bankPayoutStatus).toBe('pending')
 
     // A second run must not pay the same entries again.
     const res2 = await autopayHandler(
       runRequest({ currency: 'USD', batchReference: 'AUTO-2026-12-05', humanApproved: true }),
       { store, provider, verifyStaff: staff, config: DEFAULT_AUTOPAY_CONFIG },
     )
-    expect((await res2.json()).paid).toBe(0)
+    expect((await res2.json()).transferred).toBe(0)
     expect(provider.transfers).toHaveLength(1)
   })
 
