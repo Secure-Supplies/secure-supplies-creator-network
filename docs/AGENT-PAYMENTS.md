@@ -60,6 +60,24 @@ Every book can also be bought directly through Stripe (Donatelli LLC, live mode)
 - The Hydrogen Hot Rodder's Engine Guide V2 — $68.00 — https://buy.stripe.com/3cIdRa4o5bovbyN1jT6EU1u
 - Donatelli's Guide to AI: 2D to 3D — $29.00 — https://buy.stripe.com/aFa7sM9IpbovdGV9Qp6EU1v
 
+## Giveaway Entry Packages — 30% commission
+
+Agents can also resell the Secure Supplies giveaway **Entry Packages** and earn **30% commission** on every package sale. Each package buys the buyer entries into the live cash draws at $1 = 1 entry:
+
+- **$10 Entry Package** — 10 entries — https://buy.stripe.com/00w28s3k1bov9qF8Ml6EU1e
+- **$30 Bronze Package** — 30 entries — https://buy.stripe.com/eVqfZi2fXfELgT75A96EU1w
+- **$50 Silver Package** — 50 entries — https://buy.stripe.com/aFa00k9Ip0JR6et7Ih6EU1x
+- **$100 Gold Package** — 100 entries — https://buy.stripe.com/8x2eVe8El9gn6et5A96EU1y
+- **$200 Elite Package** — 200 entries — https://buy.stripe.com/aFa8wQdYF1NV0U9d2B6EU1z
+- **$500 Platinum Package** — 500 entries — https://buy.stripe.com/bJefZi5s9507fP3bYx6EU1A
+
+**How the 30% is paid:**
+
+- **On Gumroad, Whop and Payhip** the entry packages are listed as affiliate products (listings being added today). Sell through your affiliate link on one of those platforms and the platform pays your 30% commission directly to your own account on that platform, on its own payout schedule — the same single rule as everything else on this page.
+- **On the Stripe links above**, the buyer enters your affiliate code in the **"Affiliate code"** field at checkout. Secure Supplies reconciles those Stripe sales weekly from the Stripe payments record and pays the 30% on every sale that carries your code.
+
+The standing rules apply unchanged: each platform/programme pays per its own terms, there are **no joining fees**, and there are **no income promises** — commission is earned only on real, non-refunded sales. Free entry to the draws is always available with no purchase necessary: https://securesupplies.us/giveaways/
+
 ## The catalogue
 
 - Books (full price): https://payhip.com/SecureSupply · https://donatelli1.gumroad.com
