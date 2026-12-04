@@ -1,7 +1,7 @@
+import { requireRole, ADMIN_ROLES } from '../lib/staffAuth'
 import { z } from 'zod'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
-import { requireStaff } from '../lib/staffAuth'
 
 const bodySchema = z.object({
   code: z.string().min(2).max(64),
@@ -18,15 +18,13 @@ const bodySchema = z.object({
  * every account, so 'membership' type codes are accepted but marked.
  */
 export default async (req: Request) => {
+  const staff = await requireRole(req, ADMIN_ROLES)
+    if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Discount-code mapping')
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ ok: false, error: 'validation_failed' }, 400)
-
-  // Staff-only: the acting identity comes from the verified token, never the body.
-  const staff = await requireStaff(req)
-  if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
 
   const db = serviceClient()
 

@@ -1,3 +1,4 @@
+import { requireRole, ADMIN_ROLES } from '../lib/staffAuth'
 import { env, isDemoMode, json, demoUnavailable } from '../lib/env'
 import { fetchCampaignMembers } from '../lib/patreon'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
@@ -7,7 +8,14 @@ import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
  * tier, charge status, last charge date, entitlement, patron status.
  * Run daily via scheduled-member-sync, or manually by an administrator.
  */
-export default async () => {
+export default async (req: Request) => {
+  const staff = await requireRole(req, ADMIN_ROLES)
+    if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
+  return run()
+}
+
+/** Called directly by the scheduler; not reachable over HTTP on its own. */
+export const run = async () => {
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Patreon member sync')
 
   const accessToken = env('PATREON_CREATOR_ACCESS_TOKEN')

@@ -1,7 +1,7 @@
+import { requireRole, ADMIN_ROLES } from '../lib/staffAuth'
 import { z } from 'zod'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
-import { requireStaff } from '../lib/staffAuth'
 
 const bodySchema = z.object({
   affiliateId: z.string().uuid(),
@@ -16,16 +16,14 @@ const bodySchema = z.object({
  * Every adjustment is written to the immutable audit log.
  */
 export default async (req: Request) => {
+  const staff = await requireRole(req, ADMIN_ROLES)
+    if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Manual adjustment')
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ ok: false, error: 'validation_failed', issues: parsed.error.issues }, 400)
   const b = parsed.data
-
-  // Admin identity comes from the verified staff token, never the body.
-  const staff = await requireStaff(req)
-  if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
 
   const db = serviceClient()
 

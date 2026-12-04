@@ -1,7 +1,7 @@
+import { requireRole, ADMIN_ROLES } from '../lib/staffAuth'
 import { z } from 'zod'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
-import { requireStaff } from '../lib/staffAuth'
 
 /**
  * patreon-import-sales — Patreon Shop / sales-export CSV import.
@@ -36,17 +36,13 @@ const bodySchema = z.object({
 })
 
 export default async (req: Request) => {
+  const staff = await requireRole(req, ADMIN_ROLES)
+    if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Sales import')
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ ok: false, error: 'validation_failed' }, 400)
-
-  // Staff-only: imports write financial records, so the acting identity
-  // comes from the verified staff token, never the body (jobId is only a
-  // client-side job label and is never trusted as identity).
-  const staff = await requireStaff(req)
-  if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
 
   const { rows, columnMapping } = parsed.data
 

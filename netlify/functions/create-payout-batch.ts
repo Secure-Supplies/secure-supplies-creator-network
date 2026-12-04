@@ -1,7 +1,7 @@
+import { requireRole, FINANCE_ROLES } from '../lib/staffAuth'
 import { z } from 'zod'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
-import { requireStaff } from '../lib/staffAuth'
 
 const MINIMUM_PAYOUT_MINOR = 5000 // $50 minimum
 
@@ -18,16 +18,14 @@ const bodySchema = z.object({
  * or via a future payout-provider integration.
  */
 export default async (req: Request) => {
+  const staff = await requireRole(req, FINANCE_ROLES)
+    if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Payout batch creation')
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ ok: false, error: 'validation_failed' }, 400)
   const b = parsed.data
-
-  // Creator identity comes from the verified staff token, never the body.
-  const staff = await requireStaff(req)
-  if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
 
   const db = serviceClient()
 
