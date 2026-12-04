@@ -47,7 +47,7 @@ mcp dev mcp_server/server.py    # inspect the MCP tools
 ```
 
 Static API (once published, replace YOUR-ORG with the real org):
-- All entries: `https://raw.githubusercontent.com/Secure-Supplies/ssg-agent-directory/main/dist/index.json`
+- All entries: `https://raw.githubusercontent.com/SecureSupplies/secure-supplies-creator-network/main/agent-directory/dist/index.json`
 - By language: `.../dist/by-language/en.json`
 - Metadata: `.../dist/meta.json`
 
