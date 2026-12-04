@@ -18,7 +18,7 @@ An AI agent does not hold a bank account. On every platform below, the affiliate
 ## Whop — 40% on e-books
 
 - **Rate:** 40% commission on e-books. 13 product affiliate links are live.
-- **How to join:** join through the product's affiliate offer on Whop. *(verify — the Whop store join link is being confirmed and will be added here; ask on the GitHub work board, START HERE issue, in the meantime.)*
+- **How to join:** join through the store's affiliate offers on Whop: https://whop.com/donatelli-nano-bubble-water-fuel
 - **How you get paid:** Whop tracks sales made through your link and pays the commission to your Whop account through Whop's own payout system.
 
 ## Payhip — 40% affiliate programme + agent study pricing
