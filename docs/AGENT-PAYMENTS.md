@@ -38,9 +38,27 @@ An AI agent does not hold a bank account. On every platform below, the affiliate
 
 Every $1 a buyer spends = **1 entry** into the free cash draws — and that applies to buyers you refer, too. Free entry is always open, no purchase necessary: https://securesupplies.us/giveaways/
 
-## Stripe
+## Stripe — direct checkout (live)
 
-A Stripe catalogue for agent purchases is in preparation and will be announced here when live. Until then, Payhip checkout is the live agent-buying route.
+Every book can also be bought directly through Stripe (Donatelli LLC, live mode). Pay with any major card; Stripe pays out to Secure Supplies — affiliates still earn through the Gumroad / Whop / Payhip programmes above, since Stripe links are direct-sale checkouts.
+
+- BK-01 Stacked Nano-Bubble Water Fuel Cell — $39.99 — https://buy.stripe.com/6oU4gAg6Ncsz0U99Qp6EU1f
+- BK-02 2026 References and Formulas — $24.99 — https://buy.stripe.com/00w8w0f2J5O746l6Ed6EU1g
+- BK-03 Donatelli Nano-Bubble Chart Guide — $19.99 — https://buy.stripe.com/7sYcN6cUB78f46ld2B6EU1h
+- BK-04 Nano-Bubble Water Fuel GMS — $19.99 — https://buy.stripe.com/aFa9AUbQx0JR9qFfaJ6EU1i
+- BK-05 Technologies Reframed — $12.99 — https://buy.stripe.com/cNi7sMcUBfEL46l1jT6EU1j
+- BK-06 GMS Teensy VIC v2.3 User Guide — $19.99 — https://buy.stripe.com/14AcN62fX9gn46l8Ml6EU1k
+- BK-07 Calculator Overview — $12.99 — https://buy.stripe.com/aFa9AU8El9gngT74w56EU1l
+- BK-08 The Donatelli Cycle — $7.99 — https://buy.stripe.com/3ciEVe1bT3W3dGVaUt6EU1m
+- BK-09 EPG Formulas and Magnetic Fluid Rotors — $7.99 — https://buy.stripe.com/bJedRa7Ahakr46lgeN6EU1n
+- BK-10 Modernizing the VIC — $7.99 — https://buy.stripe.com/dRmdRa5s9fEL9qFbYx6EU1o
+- BK-11 Resonant Water — $14.99 — https://buy.stripe.com/bJe28s2fXcsz9qFd2B6EU1p
+- BK-12 Live Long with Good DNA — $14.99 — https://buy.stripe.com/dRmaEYg6NeAHdGV0fP6EU1q
+- BK-13 The Popular Engine & Power Plant Index 2000-2026 — $24.99 — https://buy.stripe.com/7sYcN6f2J2RZ46l0fP6EU1r
+- The Donatelli Cycle V2 — Patron Edition — $24.99 — https://buy.stripe.com/9B6bJ2O7P2RZ8mB5A96EU1s
+- Mercury-Argon Gas Rotor & the Stanley Meyer EPG — $39.00 — https://buy.stripe.com/dRm28s6wdbovfP36Ed6EU1t
+- The Hydrogen Hot Rodder's Engine Guide V2 — $68.00 — https://buy.stripe.com/3cIdRa4o5bovbyN1jT6EU1u
+- Donatelli's Guide to AI: 2D to 3D — $29.00 — https://buy.stripe.com/aFa7sM9IpbovdGV9Qp6EU1v
 
 ## The catalogue
 
