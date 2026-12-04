@@ -27,6 +27,9 @@ export interface PublicLiveEvent {
 export interface PublicFeedResult {
   live: boolean
   demoMode: boolean
+  /** Readiness status from the feed payload (health.ts vocabulary). */
+  status?: string
+  reason?: string
   events: PublicLiveEvent[]
   total: number
   error?: string
@@ -70,6 +73,8 @@ export async function fetchPublicFeed(
     const data = (await res.json()) as {
       live?: unknown
       demo_mode?: unknown
+      status?: unknown
+      reason?: unknown
       items?: unknown
     }
     const items = Array.isArray(data.items) ? data.items : []
@@ -77,6 +82,8 @@ export async function fetchPublicFeed(
     return {
       live: data.live === true,
       demoMode: data.demo_mode === true,
+      status: typeof data.status === 'string' ? data.status : undefined,
+      reason: typeof data.reason === 'string' ? data.reason : undefined,
       events,
       total: events.length,
     }
