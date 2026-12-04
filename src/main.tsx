@@ -9,6 +9,7 @@ import {
   ApplyPage, HomePage, HowItWorksPage, LoginPage, OffersPage, PublicCampaignsPage, ReferralPage,
 } from './pages/public'
 import { PolicyPage } from './pages/policies'
+import { AgentLivePage } from './pages/agentLive'
 import { EarnPage, FastStartPage, PlaybooksPage, MoneyGuidePage } from './pages/guides'
 import {
   CreatorAcademy, CreatorAssets, CreatorCampaignDetail, CreatorCampaigns, CreatorCompliance,
@@ -34,6 +35,7 @@ const router = createBrowserRouter([
       { path: '/campaigns', element: <PublicCampaignsPage /> },
       { path: '/apply', element: <ApplyPage /> },
       { path: '/earn', element: <EarnPage /> },
+      { path: '/agents/live', element: <AgentLivePage /> },
       { path: '/policies/:policyKey', element: <PolicyPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/r/:partnerCode/:offerSlug', element: <ReferralPage /> },
