@@ -596,7 +596,7 @@ export class SupabaseStripeStore implements StripeStore {
       .not('verified_by', 'is', null)
     if (error) throw new Error('stripe_price_registry read failed: ' + error.message)
     const rows = data ?? []
-    const byId = new Map(rows.map((row) => [row.stripe_price_id, row.product_line]))
+    const byId = new Map<string, ProductLine>(rows.map((row) => [row.stripe_price_id, row.product_line as ProductLine] as const))
     if (ids.some((id) => !byId.has(id))) return { kind: 'unmapped' }
     const lines = ids.map((id) => byId.get(id))
     const uniqueLines = new Set(lines)

@@ -84,7 +84,7 @@ export default async (req: Request, deps?: StripeWebhookDeps) => {
 }
 
 async function processEvent(
-  event: { id: string; type: string; data: { object: Record<string, unknown> } },
+  event: { id: string; type: string; livemode?: boolean; data: { object: Record<string, unknown> } },
   store: StripeStore,
   provider: StripeProvider,
   deps: StripeWebhookDeps | undefined,
