@@ -1,50 +1,56 @@
 # SOCIAL_INBOX — direct connectors + unified inbox
 
-Part of the Agentic Growth Network (step 1). Works alongside the Ayrshare route in
+Part of the Agentic Growth Network. Works alongside the Ayrshare route in
 `publish-social` (see SOCIAL_PUBLISHING.md). It adds:
 
-- **Direct publishing** to platforms whose official APIs are free and open: **Bluesky** and **Telegram**.
+- **Direct publishing** to platforms whose official APIs are supported: Bluesky and Telegram.
 - **One unified inbox**: replies, mentions and discussion-group messages are pulled into `social_inbox`.
-- **Human approval on everything outbound.** An AI agent may draft, but a signed-in staff member sends.
+- **Human approval for staff-authored outbound replies.** An AI agent may draft; a signed-in staff member approves and sends.
+- **Optional narrow auto-acknowledgements** through `scheduled-social-auto-reply`. These use fixed, non-binding templates only and are disabled by default.
 
-## Why (lesson from Mass Planner / Jarvee)
-Mass Planner (2014–2017), later Jarvee (closed 2022), logged in as the user and automated
-the websites: auto-comment, auto-follow, auto-join groups. That led to bans and a cease-and-desist
-letter from Instagram. This module keeps the useful part (post everywhere, answer every reply in one place)
-and uses only official APIs and revocable credentials. There is no auto-engagement of any kind.
+## Auto-reply safety boundary
 
-## Functions (all `POST`, all need `Authorization: Bearer <Supabase access token>` of a staff profile)
-| Function | Body | Notes |
-|---|---|---|
-| `/api/publish-direct` | `{ platform: 'bluesky'\|'telegram', text, humanApproved: true, draftedBy? }` | Without config / in demo mode → MVP manual-posting instructions. Rate limit 10/min per staff member. |
-| `/api/social-inbox-sync` | `{ platform }` | Read-only towards the platform; duplicates ignored. |
-| `/api/social-inbox-reply` | `{ action: 'draft', inboxId, text, draftedBy? }` | Saves a proposed reply; sends nothing. |
-| | `{ action: 'send', inboxId, humanApproved: true }` | Atomically claims the item (no double sends), replies threaded, records approver. |
-| | `{ action: 'dismiss', inboxId }` | |
+The scheduled worker is inert unless both `SOCIAL_AUTOREPLY_ENABLED=true` and an explicit
+`SOCIAL_AUTOREPLY_PLATFORMS` allowlist are set. Supported values are `bluesky` and
+`telegram`. No platform is enabled by default.
 
-Identity comes from the verified Supabase token (`netlify/lib/staffAuth.ts`), never from the request body.
-Every action is written to `audit_logs`.
+Only two message classes can receive an automated acknowledgement:
+- agent-network join / registration questions; and
+- general fuel, DEF, gas or industrial-supply enquiries.
 
-## Database
-`supabase/migrations/0004_social_inbox.sql` adds `social_posts`, `social_inbox` and `social_sync_state`.
-RLS is on. Staff can read. Only server functions (service role) can write.
+Messages mentioning prices, quotes, RFQs, purchase orders, contracts, invoices, payments,
+refunds, disputes, bank or wallet details, delivery status, complaints, legal matters,
+accounts, passwords, tokens or credentials are left for staff. The worker never generates
+prices, offers, delivery promises, contract terms, account access or financial instructions.
+It sends fixed copy only. A sender receives at most one automated reply per platform in a
+rolling 24-hour window. Each send is recorded in `audit_logs`; an ambiguous send failure
+is held as a draft for staff review and is not automatically retried.
 
-## Environment variables (server-side only, never `VITE_`)
-```
-BLUESKY_HANDLE=yourname.bsky.social
-BLUESKY_APP_PASSWORD=          # Bluesky → Settings → Privacy and security → App passwords
-TELEGRAM_BOT_TOKEN=            # from @BotFather
-TELEGRAM_CHAT_ID=@yourchannel  # e.g. @AIAgentAffiliates; bot must be admin
-```
-Telegram comments: link a discussion group to the channel, add the bot there, and turn its privacy mode off
-with `/setprivacy`. `getUpdates` does not work while a webhook is set on the bot.
+The worker polls the configured official connectors every five minutes after deployment.
+It uses the existing `social_inbox` and `social_sync_state` tables; it creates no second
+inbox or customer identity store.
 
-## Adding a platform
-Implement `SocialConnector` (`netlify/lib/social/types.ts`): `platform`, `maxLength`, `publish`,
-`fetchInbox`, `reply`. Register it in `connectors.ts`, extend the platform check constraint in a new migration,
-and add mocked-fetch tests like `social.test.ts`. Suggested next: Mastodon, then YouTube comments, then Meta
-(Facebook Pages/Instagram need app review), then LinkedIn (approval needed), then X (paid tier).
+## Functions (all server-side)
+
+| Function | Purpose |
+|---|---|
+| `/api/social-inbox-sync` | Staff-only, read-only platform sync |
+| `/api/social-inbox-reply` | Staff draft, send with `humanApproved: true`, or dismiss |
+| `scheduled-social-auto-reply` | Optional fixed-template acknowledgements, feature-flagged off by default |
+
+Identity for staff actions comes from the verified Supabase token, never the request body.
+Every automated send/failure is written to `audit_logs`.
+
+## Environment variables
+
+`BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`
+remain server-side only.
+
+Auto-reply controls:
+- `SOCIAL_AUTOREPLY_ENABLED=false` by default.
+- `SOCIAL_AUTOREPLY_PLATFORMS=` empty by default; explicitly allowlist `bluesky`, `telegram`, or both.
 
 ## Tests
-`netlify/lib/social/social.test.ts` has 8 tests with mocked platform APIs: login + publish, inbox filtering, reply threading,
-token-expiry re-login, error surfacing, no token leakage in errors, Telegram cursor, connector selection.
+
+`netlify/lib/social/social.test.ts` tests official connector behaviour.
+`netlify/lib/social/auto-reply.test.ts` tests fixed-template classification and staff-only exclusions.
