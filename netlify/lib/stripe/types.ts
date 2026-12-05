@@ -143,6 +143,15 @@ export interface NewCommissionReversal {
   /** Signed commission delta (negative = clawback, positive = reinstatement). */
   commissionAmountMinor: number
   kind: 'refund' | 'chargeback' | 'reinstatement'
+  /**
+   * Prior reversed / reinstated GROSS for the original entry that this
+   * delta was computed from. The store (and the migration 0013
+   * trigger) rejects the insert with 'stale_reversal_state' if another
+   * reversal landed in between, so the event is retried, never
+   * double-reversed.
+   */
+  expectedPriorReversedGross?: number
+  expectedPriorReinstatedGross?: number
 }
 
 export interface StripeAccountState {

@@ -227,6 +227,8 @@ async function processRefundEvent(
     rateVersion: original.rateVersion,
     commissionAmountMinor: commissionDelta,
     kind: refund.kind === 'reinstatement' ? 'reinstatement' : refund.reason,
+    expectedPriorReversedGross: reversedGrossSoFar,
+    expectedPriorReinstatedGross: reinstatedGrossSoFar,
   })
   await store.markWebhookEventProcessed(event.id, result === 'duplicate' ? 'duplicate_reversal' : undefined)
   if (!deps) {
