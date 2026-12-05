@@ -115,6 +115,7 @@ export interface StripeEventLike {
   id: string
   type: string
   created?: number
+  livemode?: boolean
   data: { object: Record<string, unknown> }
 }
 

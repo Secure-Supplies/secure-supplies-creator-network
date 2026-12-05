@@ -75,7 +75,7 @@ export default async (req: Request, deps?: StripeWebhookDeps) => {
   }
 
   try {
-    return await processEvent(event, store, deps)
+    return await processEvent(event, store, provider, deps)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'processing_failed'
     await store.markWebhookEventFailed(event.id, message)
@@ -86,6 +86,7 @@ export default async (req: Request, deps?: StripeWebhookDeps) => {
 async function processEvent(
   event: { id: string; type: string; data: { object: Record<string, unknown> } },
   store: StripeStore,
+  provider: StripeProvider,
   deps: StripeWebhookDeps | undefined,
 ) {
   // Refund / dispute path first: these event types are never
@@ -112,14 +113,16 @@ async function processEvent(
     await store.markWebhookEventProcessed(event.id, 'no_affiliate_code')
     return json({ ok: true, commission: false, reason: 'no_affiliate_code' })
   }
-  const resolvedProductLine =
-    evaluation.productLine ??
-    (evaluation.paymentLinkId
-      ? await store.findProductLineByPaymentLinkId(evaluation.paymentLinkId)
-      : null)
+  let resolvedProductLine = evaluation.productLine
   if (!resolvedProductLine) {
-    await store.markWebhookEventProcessed(event.id, 'no_product_line')
-    return json({ ok: true, commission: false, reason: 'no_product_line' })
+    const checkout = await provider.retrieveCheckoutPriceIds(event)
+    const resolution = await store.resolveProductLineByPriceIds(checkout.priceIds, checkout.livemode)
+    if (resolution.kind === 'unmapped') throw new Error('stripe_price_registry_unmapped_price_ids')
+    if (resolution.kind === 'mixed') {
+      await store.markWebhookEventProcessed(event.id, 'mixed_product_lines_no_commission')
+      return json({ ok: true, commission: false, reason: 'mixed_product_lines_no_commission' })
+    }
+    resolvedProductLine = resolution.productLine
   }
 
   const affiliate = await store.findAffiliateByPartnerCode(evaluation.affiliateCode)
