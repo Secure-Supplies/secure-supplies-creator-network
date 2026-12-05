@@ -92,7 +92,7 @@ export default async () => {
         }
 
         const cooldownSince = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-        const { data: recent } = await db
+        const { data: recent, error: cooldownError } = await db
           .from('social_inbox')
           .select('id')
           .eq('platform', platform)
@@ -100,6 +100,8 @@ export default async () => {
           .eq('status', 'replied')
           .gte('replied_at', cooldownSince)
           .limit(1)
+        // Fail closed: if the cooldown lookup fails, do not send an automated reply.
+        if (cooldownError) throw cooldownError
         if (recent?.length) {
           counts.skipped += 1
           continue
