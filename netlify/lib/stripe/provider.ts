@@ -54,6 +54,7 @@ export interface StripeProvider {
   readonly id: string
   /** Verify the webhook signature and return the parsed event. Throws StripeSignatureError. */
   constructEvent(rawBody: string, signatureHeader: string | null): StripeEventLike
+  retrieveCheckoutPriceIds(event: StripeEventLike): Promise<{ priceIds: string[]; livemode: boolean }>
   createConnectAccount(input: { affiliateId: string; countryCode?: string }): Promise<{ accountId: string }>
   createAccountLink(input: {
     accountId: string
@@ -147,6 +148,17 @@ export class MockStripeProvider implements StripeProvider {
     return parseEvent(rawBody)
   }
 
+  async retrieveCheckoutPriceIds(event: StripeEventLike): Promise<{ priceIds: string[]; livemode: boolean }> {
+    if (typeof event.livemode !== 'boolean') throw new Error('stripe_event_livemode_missing')
+    const lineItems = event.data.object.line_items as { data?: Array<{ price?: string | { id?: string } | null }> } | undefined
+    const priceIds = (lineItems?.data ?? []).map((item) =>
+      typeof item.price === 'string' ? item.price :
+      item.price && typeof item.price === 'object' && typeof item.price.id === 'string' ? item.price.id : null
+    ).filter((id): id is string => Boolean(id))
+    if (priceIds.length === 0) throw new Error('stripe_checkout_price_ids_missing')
+    return { priceIds: [...new Set(priceIds)], livemode: event.livemode }
+  }
+
   async createConnectAccount(_input: { affiliateId: string; countryCode?: string }): Promise<{ accountId: string }> {
     this.accountSeq += 1
     const accountId = `acct_mock_${String(this.accountSeq).padStart(4, '0')}`
@@ -203,11 +215,21 @@ export class MockStripeProvider implements StripeProvider {
 // ---------------------------------------------------------------------------
 
 export interface StripeClientLike {
+  checkout: {
+    sessions: {
+      list(params: Record<string, unknown>): Promise<{ data: Array<{ id: string }>; has_more: boolean }>
+      listLineItems(sessionId: string, params: Record<string, unknown>): Promise<{
+        data: Array<{ price?: string | { id?: string } | null }>
+        has_more: boolean
+      }>
+    }
+  }
   webhooks: {
     constructEvent(payload: string, header: string, secret: string): {
       id: string
       type: string
       created?: number
+      livemode?: boolean
       data: { object: Record<string, unknown> }
     }
   }
@@ -250,6 +272,7 @@ export class LiveStripeProvider implements StripeProvider {
         id: event.id,
         type: event.type,
         created: event.created,
+        livemode: event.livemode,
         data: { object: event.data?.object ?? {} },
       }
     } catch (err) {
@@ -257,6 +280,31 @@ export class LiveStripeProvider implements StripeProvider {
         err instanceof Error ? err.message : 'webhook signature verification failed',
       )
     }
+  }
+
+  async retrieveCheckoutPriceIds(event: StripeEventLike): Promise<{ priceIds: string[]; livemode: boolean }> {
+    if (typeof event.livemode !== 'boolean') throw new Error('stripe_event_livemode_missing')
+    const object = event.data.object
+    let sessionId: string
+    if (event.type === 'checkout.session.completed') {
+      if (typeof object.id !== 'string') throw new Error('stripe_checkout_session_id_missing')
+      sessionId = object.id
+    } else if (event.type === 'payment_intent.succeeded') {
+      if (typeof object.id !== 'string') throw new Error('stripe_payment_intent_id_missing')
+      const sessions = await this.client.checkout.sessions.list({ payment_intent: object.id, limit: 2 })
+      if (sessions.has_more || sessions.data.length !== 1) throw new Error('stripe_checkout_session_resolution_ambiguous')
+      sessionId = sessions.data[0].id
+    } else {
+      throw new Error('stripe_event_type_not_supported_for_price_lookup')
+    }
+    const result = await this.client.checkout.sessions.listLineItems(sessionId, { limit: 100 })
+    if (result.has_more) throw new Error('stripe_checkout_line_items_over_limit')
+    const priceIds = result.data.map((item) =>
+      typeof item.price === 'string' ? item.price :
+      item.price && typeof item.price === 'object' && typeof item.price.id === 'string' ? item.price.id : null
+    ).filter((id): id is string => Boolean(id))
+    if (priceIds.length === 0) throw new Error('stripe_checkout_price_ids_missing')
+    return { priceIds: [...new Set(priceIds)], livemode: event.livemode }
   }
 
   async createConnectAccount(input: {

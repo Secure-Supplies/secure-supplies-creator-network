@@ -75,7 +75,7 @@ export default async (req: Request, deps?: StripeWebhookDeps) => {
   }
 
   try {
-    return await processEvent(event, store, deps)
+    return await processEvent(event, store, provider, deps)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'processing_failed'
     await store.markWebhookEventFailed(event.id, message)
@@ -84,8 +84,9 @@ export default async (req: Request, deps?: StripeWebhookDeps) => {
 }
 
 async function processEvent(
-  event: { id: string; type: string; data: { object: Record<string, unknown> } },
+  event: { id: string; type: string; livemode?: boolean; data: { object: Record<string, unknown> } },
   store: StripeStore,
+  provider: StripeProvider,
   deps: StripeWebhookDeps | undefined,
 ) {
   // Refund / dispute path first: these event types are never
@@ -112,9 +113,16 @@ async function processEvent(
     await store.markWebhookEventProcessed(event.id, 'no_affiliate_code')
     return json({ ok: true, commission: false, reason: 'no_affiliate_code' })
   }
-  if (!evaluation.productLine) {
-    await store.markWebhookEventProcessed(event.id, 'no_product_line')
-    return json({ ok: true, commission: false, reason: 'no_product_line' })
+  let resolvedProductLine = evaluation.productLine
+  if (!resolvedProductLine) {
+    const checkout = await provider.retrieveCheckoutPriceIds(event)
+    const resolution = await store.resolveProductLineByPriceIds(checkout.priceIds, checkout.livemode)
+    if (resolution.kind === 'unmapped') throw new Error('stripe_price_registry_unmapped_price_ids')
+    if (resolution.kind === 'mixed') {
+      await store.markWebhookEventProcessed(event.id, 'mixed_product_lines_no_commission')
+      return json({ ok: true, commission: false, reason: 'mixed_product_lines_no_commission' })
+    }
+    resolvedProductLine = resolution.productLine
   }
 
   const affiliate = await store.findAffiliateByPartnerCode(evaluation.affiliateCode)
@@ -124,7 +132,7 @@ async function processEvent(
   }
 
   const rates = await store.loadRateTable()
-  const rate = rates.get(evaluation.productLine)
+  const rate = rates.get(resolvedProductLine)
   if (!rate) {
     await store.markWebhookEventProcessed(event.id, 'no_rate_configured')
     return json({ ok: true, commission: false, reason: 'no_rate_configured' })
@@ -136,7 +144,7 @@ async function processEvent(
     stripeObjectId: evaluation.stripeObjectId,
     affiliateId: affiliate.id,
     tenantId: null,
-    productLine: evaluation.productLine,
+    productLine: resolvedProductLine,
     currency: evaluation.currency,
     grossAmountMinor: evaluation.grossAmountMinor,
     rateBps: rate.rateBps,
@@ -157,7 +165,7 @@ async function processEvent(
     duplicate: result === 'duplicate',
     commissionAmountMinor: commissionMinor,
     currency: evaluation.currency,
-    productLine: evaluation.productLine,
+    productLine: resolvedProductLine,
   })
 }
 

@@ -22,6 +22,8 @@ type AccountsCreateFn = StripeClientLike['accounts']['create']
 type AccountsRetrieveFn = StripeClientLike['accounts']['retrieve']
 type AccountLinksCreateFn = StripeClientLike['accountLinks']['create']
 type TransfersCreateFn = StripeClientLike['transfers']['create']
+type SessionsListFn = StripeClientLike['checkout']['sessions']['list']
+type LineItemsListFn = StripeClientLike['checkout']['sessions']['listLineItems']
 
 interface FakeCalls {
   constructEvent: ReturnType<typeof vi.fn<ConstructEventFn>>
@@ -29,6 +31,8 @@ interface FakeCalls {
   accountsRetrieve: ReturnType<typeof vi.fn<AccountsRetrieveFn>>
   accountLinksCreate: ReturnType<typeof vi.fn<AccountLinksCreateFn>>
   transfersCreate: ReturnType<typeof vi.fn<TransfersCreateFn>>
+  sessionsList: ReturnType<typeof vi.fn<SessionsListFn>>
+  lineItemsList: ReturnType<typeof vi.fn<LineItemsListFn>>
 }
 
 function fakeClient(overrides: Partial<FakeCalls> = {}): { client: StripeClientLike; calls: FakeCalls } {
@@ -51,9 +55,12 @@ function fakeClient(overrides: Partial<FakeCalls> = {}): { client: StripeClientL
       expires_at: 1_764_000_300,
     })),
     transfersCreate: vi.fn<TransfersCreateFn>(async () => ({ id: 'tr_live_1' })),
+    sessionsList: vi.fn<SessionsListFn>(async () => ({ data: [{ id: 'cs_live_1' }], has_more: false })),
+    lineItemsList: vi.fn<LineItemsListFn>(async () => ({ data: [{ price: 'price_live_1' }], has_more: false })),
     ...overrides,
   }
   const client: StripeClientLike = {
+    checkout: { sessions: { list: calls.sessionsList, listLineItems: calls.lineItemsList } },
     webhooks: { constructEvent: calls.constructEvent },
     accounts: { create: calls.accountsCreate, retrieve: calls.accountsRetrieve },
     accountLinks: { create: calls.accountLinksCreate },
@@ -99,6 +106,28 @@ describe('LiveStripeProvider.constructEvent', () => {
     })
     const provider = liveProvider(client)
     expect(() => provider.constructEvent('{}', 't=1,v1=bad')).toThrow(StripeSignatureError)
+  })
+})
+
+describe('LiveStripeProvider exact Checkout Price resolution', () => {
+  it('loads exact line-item Price IDs for a Checkout Session event', async () => {
+    const { client, calls } = fakeClient()
+    const result = await liveProvider(client).retrieveCheckoutPriceIds({
+      id: 'evt_live_1', type: 'checkout.session.completed', livemode: true,
+      data: { object: { id: 'cs_live_1' } },
+    })
+    expect(calls.lineItemsList).toHaveBeenCalledWith('cs_live_1', { limit: 100 })
+    expect(result).toEqual({ priceIds: ['price_live_1'], livemode: true })
+  })
+
+  it('resolves a Payment Intent through exactly one Checkout Session', async () => {
+    const { client, calls } = fakeClient()
+    const result = await liveProvider(client).retrieveCheckoutPriceIds({
+      id: 'evt_pi', type: 'payment_intent.succeeded', livemode: false,
+      data: { object: { id: 'pi_live_1' } },
+    })
+    expect(calls.sessionsList).toHaveBeenCalledWith({ payment_intent: 'pi_live_1', limit: 2 })
+    expect(result).toEqual({ priceIds: ['price_live_1'], livemode: false })
   })
 })
 
