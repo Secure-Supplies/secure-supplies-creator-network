@@ -59,6 +59,8 @@ export interface StripeAutopayDeps {
   provider: StripeProvider
   verifyStaff: StaffVerifier
   config: AutopayConfig
+  /** Deployment-level kill switch; defaults to false. */
+  autopayEnabled?: boolean
 }
 
 function defaultDeps(): StripeAutopayDeps {
@@ -67,6 +69,7 @@ function defaultDeps(): StripeAutopayDeps {
     provider: stripeProviderFromEnv(false),
     verifyStaff: defaultFinanceVerifier,
     config: autopayConfigFromEnv((name) => env(name)),
+    autopayEnabled: env('STRIPE_AUTOPAY_ENABLED') === 'true',
   }
 }
 
@@ -75,13 +78,19 @@ export default async (req: Request, deps?: StripeAutopayDeps) => {
   if (!deps && (isDemoMode() || !hasSupabaseConfig())) {
     return demoUnavailable('Stripe auto-payout')
   }
-  const { store, provider, verifyStaff, config } = deps ?? defaultDeps()
+  const { store, provider, verifyStaff, config, autopayEnabled = false } = deps ?? defaultDeps()
 
   const staff = await verifyStaff(req)
   if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
   if (!isFinanceRole(staff.role)) {
     return json({ ok: false, error: 'forbidden_role', detail: `role '${staff.role}' cannot execute payouts` }, 403)
   }
+
+  // Finance authentication and a request-body confirmation are not sufficient
+  // to move money. This deployment kill switch defaults to false until the
+  // dual-control policy, settlement age/caps and reconciliation are approved.
+  if (!autopayEnabled) return json({ ok: false, error: 'autopay_disabled' }, 403)
+
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ ok: false, error: 'validation_failed' }, 400)
