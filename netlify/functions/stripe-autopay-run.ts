@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { demoUnavailable, env, isDemoMode, json } from '../lib/env'
 import { hasSupabaseConfig, auditLog } from '../lib/supabase'
-import { stripeProviderFromEnv, type StripeProvider } from '../lib/stripe/provider'
+import { isDefinitiveRejection, stripeProviderFromEnv, type StripeProvider } from '../lib/stripe/provider'
 import { SupabaseStripeStore, type StripeStore } from '../lib/stripe/store'
 import { autopayConfigFromEnv, planPayouts, type AutopayConfig } from '../lib/stripe/payouts'
 import {
@@ -33,8 +33,10 @@ import {
  * (threshold + Connect readiness applied by planPayouts), creates
  * one payout batch + item per payable affiliate, executes one
  * Connect transfer per item via the provider (idempotency key =
- * payout item id), and marks entries transferred. A failed transfer
- * releases its entries back to the confirmed pool for a later run.
+ * payout item id), and marks entries transferred. Only a transfer
+ * Stripe DEFINITIVELY refused releases its entries. An ambiguous
+ * outcome (timeout, lost response, 5xx) keeps them attached and
+ * hands the item to stripe-payout-reconcile.
  *
  * 'Transferred' is deliberately NOT 'paid': a Connect transfer
  * moves money to the affiliate's connected Stripe balance; it is
@@ -149,13 +151,28 @@ export default async (req: Request, deps?: StripeAutopayDeps) => {
         currency: body.currency,
         transferGroup: body.batchReference,
         idempotencyKey: `stripe-autopay-item-${payoutItem.id}`,
+        payoutItemId: payoutItem.id,
       })
       transferId = transfer.transferId
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'transfer_failed'
-      // Transfer never happened: safe to release the entries.
-      await store.failPayoutItem({ itemId: payoutItem.id, reason })
-      failures.push({ affiliateId: item.affiliateId, reason })
+      if (isDefinitiveRejection(err)) {
+        // Stripe definitively refused: no money moved, release the entries.
+        await store.failPayoutItem({ itemId: payoutItem.id, reason })
+        failures.push({ affiliateId: item.affiliateId, reason })
+        continue
+      }
+      // AMBIGUOUS (timeout, connection reset, 5xx, lost response):
+      // Stripe may have created the transfer. Keep the entries
+      // attached so no later run can pay them again; the
+      // reconciliation job finds the transfer or replays it with the
+      // SAME idempotency key. Never release here.
+      try {
+        await store.markPayoutItemTransferUncertain({ itemId: payoutItem.id, reason })
+      } catch {
+        // Entries are still attached to this item either way.
+      }
+      failures.push({ affiliateId: item.affiliateId, reason: `transfer_outcome_unknown: ${reason}` })
       continue
     }
 
