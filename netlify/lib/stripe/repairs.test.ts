@@ -415,6 +415,7 @@ describe('autopay finance gate and transfer semantics', () => {
         provider,
         verifyStaff: async () => ({ profileId: 'staff-rev', role: 'reviewer' }),
         config: DEFAULT_AUTOPAY_CONFIG,
+        autopayEnabled: true,
       },
     )
     expect(res.status).toBe(403)
@@ -430,6 +431,7 @@ describe('autopay finance gate and transfer semantics', () => {
         provider,
         verifyStaff: async () => ({ profileId: 'staff-fin', role: 'finance' }),
         config: DEFAULT_AUTOPAY_CONFIG,
+        autopayEnabled: true,
       },
     )
     const body = await res.json()
@@ -487,6 +489,7 @@ describe('autopay finance gate and transfer semantics', () => {
           provider,
           verifyStaff: async () => ({ profileId: 'staff-fin', role: 'finance' }),
           config: DEFAULT_AUTOPAY_CONFIG,
+        autopayEnabled: true,
         },
       )
     const first = await run()
