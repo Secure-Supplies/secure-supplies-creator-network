@@ -23,6 +23,20 @@ export interface PayoutBatchRecord {
   status: string
 }
 
+/** Everything needed to find or idempotently replay one uncertain transfer. */
+export interface UncertainPayoutItem {
+  id: string
+  batchReference: string
+  stripeAccountId: string
+  amountMinor: number
+  currency: string
+  createdAt: string
+  entryIds: string[]
+}
+
+/** Prefix written to failure_reason for ambiguous transfer outcomes. */
+export const TRANSFER_OUTCOME_UNKNOWN = 'transfer_outcome_unknown'
+
 export interface StripeStore {
   /**
    * Returns 'recorded' for a new event, 'duplicate' if already fully
@@ -108,6 +122,14 @@ export interface StripeStore {
     transferId: string
     reason: string
   }): Promise<void>
+  /**
+   * The transfer call ended AMBIGUOUSLY (Stripe may have moved the
+   * money). The item stays 'processing' with no transfer id and its
+   * entries stay ATTACHED, so no later run can claim them again.
+   */
+  markPayoutItemTransferUncertain(input: { itemId: string; reason: string }): Promise<void>
+  /** Items awaiting reconciliation after an ambiguous transfer outcome. */
+  listUncertainPayoutItems(): Promise<UncertainPayoutItem[]>
   updateBatchStatus(batchId: string, status: string, paidAt?: string): Promise<void>
 }
 
@@ -132,6 +154,9 @@ export class InMemoryStripeStore implements StripeStore {
       bankPayoutStatus: string
       transferredAt: string | null
       failureReason: string | null
+      connectAccountId?: string
+      currency?: string
+      createdAt?: string
     }
   >()
   private seq = 0
@@ -242,6 +267,17 @@ export class InMemoryStripeStore implements StripeStore {
   }
 
   async recordCommissionReversal(entry: NewCommissionReversal): Promise<'recorded' | 'duplicate'> {
+    if (entry.expectedPriorReversedGross !== undefined) {
+      const prior = this.commissions.filter((c) => c.reversesEntryId === entry.reversesEntryId)
+      const rev = prior.filter((c) => c.commissionAmountMinor < 0).reduce((a, c) => a + c.grossAmountMinor, 0)
+      const rein = prior.filter((c) => c.commissionAmountMinor > 0).reduce((a, c) => a + c.grossAmountMinor, 0)
+      if (
+        !this.commissions.some((c) => c.stripeEventId === entry.stripeEventId) &&
+        (rev !== entry.expectedPriorReversedGross || rein !== (entry.expectedPriorReinstatedGross ?? 0))
+      ) {
+        throw new Error('stale_reversal_state')
+      }
+    }
     if (this.commissions.some((c) => c.stripeEventId === entry.stripeEventId)) return 'duplicate'
     const original = this.commissions.find((c) => c.id === entry.reversesEntryId)
     if (!original) throw new Error('reversal_original_not_found')
@@ -362,6 +398,9 @@ export class InMemoryStripeStore implements StripeStore {
       bankPayoutStatus: 'pending',
       transferredAt: null,
       failureReason: null,
+      connectAccountId: input.connectAccountId,
+      currency: input.currency,
+      createdAt: new Date().toISOString(),
     })
     return { id }
   }
@@ -423,6 +462,36 @@ export class InMemoryStripeStore implements StripeStore {
     }
     // Entries stay attached to this item on purpose: they must not
     // return to the payable pool or a later run would pay them twice.
+  }
+
+  async markPayoutItemTransferUncertain(input: { itemId: string; reason: string }): Promise<void> {
+    const item = this.payoutItems.get(input.itemId)
+    if (item) {
+      item.status = 'processing'
+      item.transferId = null
+      item.failureReason = `${TRANSFER_OUTCOME_UNKNOWN}: ${input.reason}`
+    }
+  }
+
+  async listUncertainPayoutItems(): Promise<UncertainPayoutItem[]> {
+    const out: UncertainPayoutItem[] = []
+    for (const item of this.payoutItems.values()) {
+      if (item.status !== 'processing' || item.transferId !== null) continue
+      if (!item.failureReason?.startsWith(TRANSFER_OUTCOME_UNKNOWN)) continue
+      const batch = this.batches.find((b) => b.id === item.batchId)
+      const account = [...this.connectAccounts.values()].find((a) => a.id === item.connectAccountId)
+      if (!batch || !account) continue
+      out.push({
+        id: item.id,
+        batchReference: batch.batchReference,
+        stripeAccountId: account.stripeAccountId,
+        amountMinor: item.amountMinor,
+        currency: item.currency ?? batch.currency,
+        createdAt: item.createdAt ?? new Date(0).toISOString(),
+        entryIds: this.commissions.filter((c) => c.payoutItemId === item.id).map((c) => c.id),
+      })
+    }
+    return out
   }
 
   async updateBatchStatus(batchId: string, status: string): Promise<void> {
@@ -663,11 +732,12 @@ export class SupabaseStripeStore implements StripeStore {
   }
 
   async recordCommissionReversal(entry: NewCommissionReversal): Promise<'recorded' | 'duplicate'> {
-    const { data: existing } = await serviceClient()
+    const { data: existing, error: existingError } = await serviceClient()
       .from('stripe_commission_entries')
       .select('id')
       .eq('stripe_event_id', entry.stripeEventId)
       .maybeSingle()
+    if (existingError) throw new Error(`reversal dedupe read failed: ${existingError.message}`)
     if (existing) return 'duplicate'
     const db = serviceClient()
     const { data: original, error: originalError } = await db
@@ -705,6 +775,15 @@ export class SupabaseStripeStore implements StripeStore {
       commission_amount_minor: entry.commissionAmountMinor,
       status: 'confirmed',
       reverses_entry_id: entry.reversesEntryId,
+      // Checked atomically by the migration 0013 trigger under a row
+      // lock on the original entry (the app-side cap above is only a
+      // fast path; the trigger is the authority).
+      ...(entry.expectedPriorReversedGross !== undefined
+        ? {
+            expected_prior_reversed_gross: entry.expectedPriorReversedGross,
+            expected_prior_reinstated_gross: entry.expectedPriorReinstatedGross ?? 0,
+          }
+        : {}),
     })
     if (error) {
       if (error.code === '23505') return 'duplicate'
@@ -937,6 +1016,50 @@ export class SupabaseStripeStore implements StripeStore {
       })
       .eq('id', input.itemId)
     if (error) throw new Error(`payout item unreconciled marking failed: ${error.message}`)
+  }
+
+  async markPayoutItemTransferUncertain(input: { itemId: string; reason: string }): Promise<void> {
+    const { error } = await serviceClient()
+      .from('stripe_payout_items')
+      .update({ status: 'processing', failure_reason: `${TRANSFER_OUTCOME_UNKNOWN}: ${input.reason}` })
+      .eq('id', input.itemId)
+      .is('stripe_transfer_id', null)
+    if (error) throw new Error(`payout item uncertain-marking failed: ${error.message}`)
+  }
+
+  async listUncertainPayoutItems(): Promise<UncertainPayoutItem[]> {
+    const db = serviceClient()
+    const { data, error } = await db
+      .from('stripe_payout_items')
+      .select('id, amount_minor, currency, created_at, stripe_payout_batches(batch_reference), stripe_connect_accounts(stripe_account_id)')
+      .eq('status', 'processing')
+      .is('stripe_transfer_id', null)
+      .like('failure_reason', `${TRANSFER_OUTCOME_UNKNOWN}%`)
+    if (error) throw new Error(`uncertain payout items read failed: ${error.message}`)
+    const out: UncertainPayoutItem[] = []
+    for (const row of (data ?? []) as Record<string, unknown>[]) {
+      const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as Record<string, unknown> | undefined
+      const batchRef = one(row.stripe_payout_batches)?.batch_reference
+      const acct = one(row.stripe_connect_accounts)?.stripe_account_id
+      if (typeof batchRef !== 'string' || typeof acct !== 'string') {
+        throw new Error(`uncertain payout item ${String(row.id)} is missing its batch or Connect account`)
+      }
+      const { data: entries, error: entriesError } = await db
+        .from('stripe_commission_entries')
+        .select('id')
+        .eq('payout_item_id', row.id as string)
+      if (entriesError) throw new Error(`payout entries read failed: ${entriesError.message}`)
+      out.push({
+        id: row.id as string,
+        batchReference: batchRef,
+        stripeAccountId: acct,
+        amountMinor: Number(row.amount_minor),
+        currency: String(row.currency),
+        createdAt: String(row.created_at),
+        entryIds: ((entries ?? []) as { id: string }[]).map((e) => e.id),
+      })
+    }
+    return out
   }
 
   async updateBatchStatus(batchId: string, status: string, paidAt?: string): Promise<void> {

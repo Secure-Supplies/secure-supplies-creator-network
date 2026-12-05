@@ -48,6 +48,30 @@ export interface CreateTransferInput {
   currency: string
   transferGroup: string
   idempotencyKey: string
+  /** Stamped into transfer metadata so an uncertain transfer can be found again. */
+  payoutItemId?: string
+}
+
+/**
+ * Stripe DEFINITIVELY refused the transfer (a 4xx answer other than
+ * 409): no money moved, so the commission claim may be released.
+ * Any OTHER error from createTransfer (timeout, connection reset,
+ * 5xx, 409 idempotency conflict, unknown) is AMBIGUOUS: Stripe may
+ * have accepted the transfer and the response was lost. Callers
+ * must then keep the claim and reconcile, never release it.
+ */
+export class TransferRejectedError extends Error {
+  constructor(message: string, readonly statusCode?: number) {
+    super(message)
+    this.name = 'TransferRejectedError'
+  }
+}
+
+/** Classify an error thrown by the Stripe SDK on a write. */
+export function isDefinitiveRejection(err: unknown): boolean {
+  if (err instanceof TransferRejectedError) return true
+  const status = (err as { statusCode?: unknown } | null)?.statusCode
+  return typeof status === 'number' && status >= 400 && status < 500 && status !== 409
 }
 
 export interface StripeProvider {
@@ -63,6 +87,11 @@ export interface StripeProvider {
   }): Promise<{ url: string; expiresAt: string }>
   retrieveAccount(accountId: string): Promise<StripeAccountState>
   createTransfer(input: CreateTransferInput): Promise<{ transferId: string }>
+  /**
+   * Read-only: the id of the transfer in `transferGroup` whose
+   * metadata.payout_item_id matches, or null if none exists.
+   */
+  findTransferForPayoutItem(transferGroup: string, payoutItemId: string): Promise<string | null>
 }
 
 const SIGNATURE_TOLERANCE_SECONDS = 300
@@ -191,19 +220,37 @@ export class MockStripeProvider implements StripeProvider {
     this.accounts.set(accountId, { ...state })
   }
 
+  /** Test helper: the next transfer SUCCEEDS at Stripe but the response is lost. */
+  loseNextTransferResponse = false
+  /** Test helper: the next transfer fails before reaching Stripe (connection error). */
+  failNextTransferAmbiguously = false
+
   async createTransfer(input: CreateTransferInput): Promise<{ transferId: string }> {
     const existing = this.transfersByIdempotencyKey.get(input.idempotencyKey)
     if (existing) return { transferId: existing }
+    if (this.failNextTransferAmbiguously) {
+      this.failNextTransferAmbiguously = false
+      throw new Error('mock stripe: connection reset before response')
+    }
     const state = this.accounts.get(input.destinationAccountId)
-    if (!state) throw new Error(`unknown mock account ${input.destinationAccountId}`)
+    if (!state) throw new TransferRejectedError(`unknown mock account ${input.destinationAccountId}`, 404)
     if (!state.payoutsEnabled) {
-      throw new Error(`destination account ${input.destinationAccountId} cannot receive payouts`)
+      throw new TransferRejectedError(`destination account ${input.destinationAccountId} cannot receive payouts`, 400)
     }
     this.transferSeq += 1
     const transferId = `tr_mock_${String(this.transferSeq).padStart(4, '0')}`
     this.transfers.push({ ...input, transferId })
     this.transfersByIdempotencyKey.set(input.idempotencyKey, transferId)
+    if (this.loseNextTransferResponse) {
+      this.loseNextTransferResponse = false
+      throw new Error('mock stripe: response lost after transfer was created')
+    }
     return { transferId }
+  }
+
+  async findTransferForPayoutItem(transferGroup: string, payoutItemId: string): Promise<string | null> {
+    const t = this.transfers.find((x) => x.transferGroup === transferGroup && x.payoutItemId === payoutItemId)
+    return t ? t.transferId : null
   }
 }
 
@@ -250,6 +297,11 @@ export interface StripeClientLike {
       params: Record<string, unknown>,
       options?: { idempotencyKey?: string },
     ): Promise<{ id: string }>
+    list?(params: {
+      transfer_group: string
+      limit: number
+      starting_after?: string
+    }): Promise<{ data: { id: string; metadata?: Record<string, string> | null }[]; has_more: boolean }>
   }
 }
 
@@ -344,16 +396,45 @@ export class LiveStripeProvider implements StripeProvider {
   }
 
   async createTransfer(input: CreateTransferInput): Promise<{ transferId: string }> {
-    const transfer = await this.client.transfers.create(
-      {
-        amount: input.amountMinor,
-        currency: input.currency.toLowerCase(),
-        destination: input.destinationAccountId,
-        transfer_group: input.transferGroup,
-      },
-      { idempotencyKey: input.idempotencyKey },
-    )
-    return { transferId: transfer.id }
+    try {
+      const transfer = await this.client.transfers.create(
+        {
+          amount: input.amountMinor,
+          currency: input.currency.toLowerCase(),
+          destination: input.destinationAccountId,
+          transfer_group: input.transferGroup,
+          ...(input.payoutItemId ? { metadata: { payout_item_id: input.payoutItemId } } : {}),
+        },
+        { idempotencyKey: input.idempotencyKey },
+      )
+      return { transferId: transfer.id }
+    } catch (err) {
+      // Only a definitive 4xx refusal becomes TransferRejectedError.
+      // Everything else is rethrown unchanged = outcome unknown.
+      if (isDefinitiveRejection(err)) {
+        const status = (err as { statusCode?: number }).statusCode
+        throw new TransferRejectedError(err instanceof Error ? err.message : 'transfer_rejected', status)
+      }
+      throw err
+    }
+  }
+
+  async findTransferForPayoutItem(transferGroup: string, payoutItemId: string): Promise<string | null> {
+    const list = this.client.transfers.list
+    if (!list) throw new Error('stripe client has no transfers.list API')
+    let startingAfter: string | undefined
+    for (let page = 0; page < 20; page++) {
+      const res = await list.call(this.client.transfers, {
+        transfer_group: transferGroup,
+        limit: 100,
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+      })
+      const hit = res.data.find((t) => t.metadata?.payout_item_id === payoutItemId)
+      if (hit) return hit.id
+      if (!res.has_more || res.data.length === 0) return null
+      startingAfter = res.data[res.data.length - 1].id
+    }
+    throw new Error(`transfer group ${transferGroup} has more than 2000 transfers`)
   }
 }
 
