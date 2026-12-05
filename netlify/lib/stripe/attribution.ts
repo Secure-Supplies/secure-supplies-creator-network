@@ -99,6 +99,122 @@ export type PaymentEvaluation =
     }
   | { kind: 'ignore'; reason: string }
 
+/**
+ * Canonical payment id for deduplication. A Stripe Checkout payment
+ * produces BOTH checkout.session.completed and
+ * payment_intent.succeeded for the same payment intent; recording a
+ * commission per event type would pay twice for one payment. The
+ * payment intent id is the canonical key when the session carries
+ * one, so both events resolve to the same commission (the store also
+ * dedupes on stripe_object_id, and migration 0010 adds a partial
+ * unique index on it).
+ */
+export function canonicalPaymentObjectId(
+  eventType: string,
+  obj: Record<string, unknown>,
+): string {
+  if (eventType === 'checkout.session.completed' && typeof obj.payment_intent === 'string') {
+    return obj.payment_intent
+  }
+  return String(obj.id ?? '')
+}
+
+export type RefundEvaluation =
+  | {
+      kind: 'reversal'
+      /** Payment intent id (or charge id) identifying the original commission. */
+      stripeObjectId: string
+      /** Stripe object id of the refund/dispute itself. */
+      refundObjectId: string
+      /** Cumulative refunded/disputed gross amount for this charge (positive). */
+      refundedAmountMinor: number
+      currency: string
+      reason: 'refund' | 'chargeback'
+    }
+  | {
+      kind: 'reinstatement'
+      stripeObjectId: string
+      refundObjectId: string
+      /** Disputed gross amount being reinstated (positive). */
+      refundedAmountMinor: number
+      currency: string
+    }
+  | { kind: 'ignore'; reason: string }
+
+const REFUND_EVENT_TYPES = new Set(['charge.refunded', 'charge.dispute.created', 'charge.dispute.closed'])
+
+/**
+ * Decide whether a (signature-verified) Stripe event reverses or
+ * reinstates a commission, and extract the amounts.
+ *
+ *  - charge.refunded: amount_refunded is CUMULATIVE for the charge.
+ *    The handler reverses only the increment over previously
+ *    reversed gross, so repeated partial refunds never double-claw.
+ *  - charge.dispute.created: the full disputed amount is reversed.
+ *  - charge.dispute.closed with status 'won': the disputed amount
+ *    is reinstated. Any other closed status is ignored (the
+ *    reversal from dispute.created stands).
+ */
+export function evaluateRefundEvent(event: StripeEventLike): RefundEvaluation {
+  if (!REFUND_EVENT_TYPES.has(event.type)) {
+    return { kind: 'ignore', reason: `not_a_refund_event:${event.type}` }
+  }
+  const obj = event.data.object
+  const currency = typeof obj.currency === 'string' ? obj.currency.toUpperCase() : 'USD'
+  const paymentIntent =
+    typeof obj.payment_intent === 'string'
+      ? obj.payment_intent
+      : typeof obj.charge === 'string'
+        ? obj.charge
+        : String(obj.id ?? '')
+
+  if (event.type === 'charge.refunded') {
+    const refunded = obj.amount_refunded
+    if (typeof refunded !== 'number' || refunded <= 0) {
+      return { kind: 'ignore', reason: 'charge_not_refunded' }
+    }
+    return {
+      kind: 'reversal',
+      stripeObjectId: paymentIntent,
+      refundObjectId: String(obj.id ?? event.id),
+      refundedAmountMinor: refunded,
+      currency,
+      reason: 'refund',
+    }
+  }
+
+  if (event.type === 'charge.dispute.created') {
+    const amount = obj.amount
+    if (typeof amount !== 'number' || amount <= 0) {
+      return { kind: 'ignore', reason: 'dispute_amount_missing_or_zero' }
+    }
+    return {
+      kind: 'reversal',
+      stripeObjectId: paymentIntent,
+      refundObjectId: String(obj.id ?? event.id),
+      refundedAmountMinor: amount,
+      currency,
+      reason: 'chargeback',
+    }
+  }
+
+  // charge.dispute.closed
+  if (obj.status !== 'won') {
+    return { kind: 'ignore', reason: `dispute_closed_${String(obj.status ?? 'unknown')}` }
+  }
+  const amount = obj.amount
+  if (typeof amount !== 'number' || amount <= 0) {
+    return { kind: 'ignore', reason: 'dispute_amount_missing_or_zero' }
+  }
+  return {
+    kind: 'reinstatement',
+    stripeObjectId: paymentIntent,
+    refundObjectId: String(obj.id ?? event.id),
+    refundedAmountMinor: amount,
+    currency,
+  }
+}
+
 const SUPPORTED_EVENT_TYPES = new Set(['checkout.session.completed', 'payment_intent.succeeded'])
 
 /**
@@ -122,7 +238,7 @@ export function evaluatePaymentEvent(event: StripeEventLike): PaymentEvaluation 
     }
     return {
       kind: 'commissionable',
-      stripeObjectId: String(obj.id ?? event.id),
+      stripeObjectId: canonicalPaymentObjectId(event.type, obj),
       currency: typeof obj.currency === 'string' ? obj.currency.toUpperCase() : 'USD',
       grossAmountMinor: amount,
       affiliateCode: extractAffiliateCode(obj),
@@ -140,7 +256,7 @@ export function evaluatePaymentEvent(event: StripeEventLike): PaymentEvaluation 
   }
   return {
     kind: 'commissionable',
-    stripeObjectId: String(obj.id ?? event.id),
+    stripeObjectId: canonicalPaymentObjectId(event.type, obj),
     currency: typeof obj.currency === 'string' ? obj.currency.toUpperCase() : 'USD',
     grossAmountMinor: received,
     affiliateCode: extractAffiliateCode(obj),

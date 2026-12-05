@@ -68,7 +68,16 @@ export interface AffiliateRecord {
   status: string
 }
 
-export type CommissionEntryStatus = 'confirmed' | 'paid' | 'reversed' | 'voided'
+export type CommissionEntryStatus = 'confirmed' | 'transferred' | 'paid' | 'reversed' | 'voided'
+
+/**
+ * 'transferred' means a Stripe Connect transfer to the affiliate's
+ * connected balance has SUCCEEDED. It is deliberately NOT 'paid':
+ * 'paid' is reserved for a confirmed bank payout to the affiliate.
+ * A transfer to a connected balance is not proof of bank settlement
+ * (migration 0010 adds 'transferred' to payout_status and tracks
+ * bank payout state separately on stripe_payout_items).
+ */
 
 export interface CommissionEntryRecord {
   id: string
@@ -84,6 +93,8 @@ export interface CommissionEntryRecord {
   commissionAmountMinor: number
   status: CommissionEntryStatus
   payoutItemId: string | null
+  /** For reversal/reinstatement rows: the original entry this compensates. */
+  reversesEntryId?: string | null
 }
 
 export interface NewCommissionEntry {
@@ -105,6 +116,32 @@ export interface StripeEventLike {
   type: string
   created?: number
   data: { object: Record<string, unknown> }
+}
+
+/**
+ * A compensating entry in the Stripe commission ledger, created from
+ * a verified refund/dispute event (or a manual reversal). The
+ * commission amount is SIGNED: negative for a refund/chargeback
+ * reversal, positive for a reinstatement after a won dispute.
+ * stripe_event_id is the idempotency key (the Stripe refund/dispute
+ * event id, or a deterministic manual key) — the same event can
+ * never create two reversals.
+ */
+export interface NewCommissionReversal {
+  stripeEventId: string
+  stripeObjectId: string
+  reversesEntryId: string
+  affiliateId: string
+  tenantId: string | null
+  productLine: ProductLine
+  currency: string
+  /** Refunded/disputed gross amount for THIS event (positive). */
+  grossAmountMinor: number
+  rateBps: number
+  rateVersion: number
+  /** Signed commission delta (negative = clawback, positive = reinstatement). */
+  commissionAmountMinor: number
+  kind: 'refund' | 'chargeback' | 'reinstatement'
 }
 
 export interface StripeAccountState {
