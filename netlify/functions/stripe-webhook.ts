@@ -112,7 +112,12 @@ async function processEvent(
     await store.markWebhookEventProcessed(event.id, 'no_affiliate_code')
     return json({ ok: true, commission: false, reason: 'no_affiliate_code' })
   }
-  if (!evaluation.productLine) {
+  const resolvedProductLine =
+    evaluation.productLine ??
+    (evaluation.paymentLinkId
+      ? await store.findProductLineByPaymentLinkId(evaluation.paymentLinkId)
+      : null)
+  if (!resolvedProductLine) {
     await store.markWebhookEventProcessed(event.id, 'no_product_line')
     return json({ ok: true, commission: false, reason: 'no_product_line' })
   }
@@ -124,7 +129,7 @@ async function processEvent(
   }
 
   const rates = await store.loadRateTable()
-  const rate = rates.get(evaluation.productLine)
+  const rate = rates.get(resolvedProductLine)
   if (!rate) {
     await store.markWebhookEventProcessed(event.id, 'no_rate_configured')
     return json({ ok: true, commission: false, reason: 'no_rate_configured' })
@@ -136,7 +141,7 @@ async function processEvent(
     stripeObjectId: evaluation.stripeObjectId,
     affiliateId: affiliate.id,
     tenantId: null,
-    productLine: evaluation.productLine,
+    productLine: resolvedProductLine,
     currency: evaluation.currency,
     grossAmountMinor: evaluation.grossAmountMinor,
     rateBps: rate.rateBps,
@@ -157,7 +162,7 @@ async function processEvent(
     duplicate: result === 'duplicate',
     commissionAmountMinor: commissionMinor,
     currency: evaluation.currency,
-    productLine: evaluation.productLine,
+    productLine: resolvedProductLine,
   })
 }
 

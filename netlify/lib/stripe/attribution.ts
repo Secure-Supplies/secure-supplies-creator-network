@@ -96,6 +96,7 @@ export type PaymentEvaluation =
       grossAmountMinor: number
       affiliateCode: string | null
       productLine: ProductLine | null
+      paymentLinkId: string | null
     }
   | { kind: 'ignore'; reason: string }
 
@@ -243,6 +244,7 @@ export function evaluatePaymentEvent(event: StripeEventLike): PaymentEvaluation 
       grossAmountMinor: amount,
       affiliateCode: extractAffiliateCode(obj),
       productLine: resolveProductLine(obj),
+      paymentLinkId: typeof obj.payment_link === 'string' ? obj.payment_link : null,
     }
   }
 
@@ -261,5 +263,6 @@ export function evaluatePaymentEvent(event: StripeEventLike): PaymentEvaluation 
     grossAmountMinor: received,
     affiliateCode: extractAffiliateCode(obj),
     productLine: resolveProductLine(obj),
+    paymentLinkId: typeof obj.payment_link === 'string' ? obj.payment_link : null,
   }
 }

@@ -13,7 +13,7 @@
  * implementations report 'duplicate' instead of double-writing.
  */
 import { serviceClient } from '../supabase'
-import { DEFAULT_RATE_TABLE, type AffiliateRecord, type CommissionEntryRecord, type ConnectAccountRecord, type NewCommissionEntry, type NewCommissionReversal, type ProductLine, type RateTable } from './types'
+import { DEFAULT_RATE_TABLE, isProductLine, type AffiliateRecord, type CommissionEntryRecord, type ConnectAccountRecord, type NewCommissionEntry, type NewCommissionReversal, type ProductLine, type RateTable } from './types'
 
 export interface PayoutBatchRecord {
   id: string
@@ -45,6 +45,8 @@ export interface StripeStore {
   findAffiliateByPartnerCode(partnerCode: string): Promise<AffiliateRecord | null>
   findAffiliateByProfileId(profileId: string): Promise<AffiliateRecord | null>
   loadRateTable(): Promise<RateTable>
+  /** Resolve an explicitly verified, active Stripe payment-link mapping. */
+  findProductLineByPaymentLinkId(paymentLinkId: string): Promise<ProductLine | null>
   /** Returns 'recorded' for a new entry, 'duplicate' if the event already produced one. */
   recordCommissionEntry(entry: NewCommissionEntry): Promise<'recorded' | 'duplicate'>
   /** Most recent confirmed/transferred commission for a Stripe object id (charge/payment intent). */
@@ -135,10 +137,16 @@ export class InMemoryStripeStore implements StripeStore {
 
   private readonly affiliates: AffiliateRecord[]
   private readonly rates: RateTable
+  private readonly paymentLinkRegistry: ReadonlyMap<string, ProductLine>
 
-  constructor(affiliates: AffiliateRecord[] = [], rates: RateTable = DEFAULT_RATE_TABLE) {
+  constructor(
+    affiliates: AffiliateRecord[] = [],
+    rates: RateTable = DEFAULT_RATE_TABLE,
+    paymentLinkRegistry: ReadonlyMap<string, ProductLine> = new Map(),
+  ) {
     this.affiliates = affiliates
     this.rates = rates
+    this.paymentLinkRegistry = paymentLinkRegistry
   }
 
   private nextId(prefix: string): string {
@@ -183,6 +191,10 @@ export class InMemoryStripeStore implements StripeStore {
 
   async loadRateTable(): Promise<RateTable> {
     return this.rates
+  }
+
+  async findProductLineByPaymentLinkId(paymentLinkId: string): Promise<ProductLine | null> {
+    return this.paymentLinkRegistry.get(paymentLinkId) ?? null
   }
 
   async recordCommissionEntry(entry: NewCommissionEntry): Promise<'recorded' | 'duplicate'> {
@@ -558,6 +570,19 @@ export class SupabaseStripeStore implements StripeStore {
       .order('effective_from', { ascending: false })
     if (error) throw new Error(`stripe_product_line_rates read failed: ${error.message}`)
     return rateTableFromRows(data)
+  }
+
+  async findProductLineByPaymentLinkId(paymentLinkId: string): Promise<ProductLine | null> {
+    const { data, error } = await serviceClient()
+      .from('stripe_price_registry')
+      .select('product_line')
+      .eq('stripe_payment_link_id', paymentLinkId)
+      .eq('active', true)
+      .not('verified_at', 'is', null)
+      .not('verified_by', 'is', null)
+      .maybeSingle()
+    if (error) throw new Error('stripe_price_registry read failed: ' + error.message)
+    return data && isProductLine(data.product_line) ? data.product_line : null
   }
 
   async recordCommissionEntry(entry: NewCommissionEntry): Promise<'recorded' | 'duplicate'> {
