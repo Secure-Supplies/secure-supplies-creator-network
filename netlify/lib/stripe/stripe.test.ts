@@ -392,7 +392,7 @@ describe('stripe-autopay-run handler', () => {
     const { store, provider, staff } = await setup()
     const res = await autopayHandler(
       runRequest({ currency: 'USD', batchReference: 'AUTO-2026-12-04', humanApproved: true }),
-      { store, provider, verifyStaff: staff, config: DEFAULT_AUTOPAY_CONFIG },
+      { store, provider, verifyStaff: staff, config: DEFAULT_AUTOPAY_CONFIG, autopayEnabled: true },
     )
     const body = await res.json()
     expect(body.ok).toBe(true)
@@ -409,10 +409,21 @@ describe('stripe-autopay-run handler', () => {
     // A second run must not pay the same entries again.
     const res2 = await autopayHandler(
       runRequest({ currency: 'USD', batchReference: 'AUTO-2026-12-05', humanApproved: true }),
-      { store, provider, verifyStaff: staff, config: DEFAULT_AUTOPAY_CONFIG },
+      { store, provider, verifyStaff: staff, config: DEFAULT_AUTOPAY_CONFIG, autopayEnabled: true },
     )
     expect((await res2.json()).transferred).toBe(0)
     expect(provider.transfers).toHaveLength(1)
+  })
+
+  it('refuses finance callers while the deployment payout kill switch is off', async () => {
+    const { store, provider, staff } = await setup()
+    const res = await autopayHandler(
+      runRequest({ currency: 'USD', batchReference: 'AUTO-OFF', humanApproved: true }),
+      { store, provider, verifyStaff: staff, config: DEFAULT_AUTOPAY_CONFIG },
+    )
+    expect(res.status).toBe(403)
+    expect((await res.json()).error).toBe('autopay_disabled')
+    expect(provider.transfers).toHaveLength(0)
   })
 
   it('refuses non-staff callers', async () => {
@@ -432,6 +443,7 @@ describe('stripe-autopay-run handler', () => {
       provider,
       verifyStaff: staff,
       config: DEFAULT_AUTOPAY_CONFIG,
+      autopayEnabled: true,
     })
     expect(res.status).toBe(400)
     expect(provider.transfers).toHaveLength(0)
