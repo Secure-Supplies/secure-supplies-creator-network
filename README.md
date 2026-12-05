@@ -60,7 +60,7 @@ docs/               Deployment, Patreon setup, commission engine, guides, polici
 
 `DEMO_MODE=true` (default) serves the full UI with fictional data and mocks every external
 side effect (payments, publishing, rendering, webhooks) with explicit "demo" responses.
-Production requires Supabase + Patreon configuration — see docs/DEPLOY_NETLIFY.md and docs/PATREON_SETUP.md. The live Supabase project currently reports 47 public tables but zero tracked migration-history entries and 24 security-advisor findings. Production schema changes and Agent Live activation are on release hold until the baseline and security findings are reconciled. The public Netlify site has no linked Git repository in its current deployment metadata; this repository is not confirmed as its source.
+Production requires Supabase + Patreon configuration — see docs/DEPLOY_NETLIFY.md and docs/PATREON_SETUP.md. The production database baseline, row-level security and role permissions are under internal review. Production schema changes and Agent Live activation remain on release hold until migration provenance and security controls are reconciled in staging. Detailed technical findings are maintained in the private engineering tracker. The public Netlify site has no linked Git repository in its current deployment metadata; this repository is not confirmed as its source.
 
 **Patreon Shop limitation:** Patreon's public API v2 has no Shop-order endpoint or webhook.
 Shop attribution is implemented via creator promo codes + CSV sales imports
