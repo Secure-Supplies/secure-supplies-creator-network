@@ -43,11 +43,14 @@ export default async () => {
     }
 
     try {
-      const { data: state } = await db
+      const { data: state, error: stateError } = await db
         .from('social_sync_state')
         .select('cursor')
         .eq('platform', platform)
         .maybeSingle()
+      // A failed cursor read must stop this platform's run; never silently
+      // restart ingestion from the beginning on an uncertain sync state.
+      if (stateError) throw stateError
 
       const { items, cursor } = await connector.fetchInbox(
         (state as { cursor?: string | null } | null)?.cursor ?? null,
