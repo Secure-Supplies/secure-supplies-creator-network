@@ -31,6 +31,7 @@ function checkoutEvent(overrides: Record<string, unknown> = {}, eventId = 'evt_1
   return {
     id: eventId,
     type: 'checkout.session.completed',
+    livemode: false,
     data: {
       object: {
         id: 'cs_test_1',
@@ -151,8 +152,8 @@ describe('payment gate (evaluatePaymentEvent)', () => {
 })
 
 describe('stripe-webhook handler', () => {
-  function setup(rates: RateTable = DEFAULT_RATE_TABLE) {
-    const store = new InMemoryStripeStore([AFFILIATE, AFFILIATE_2], rates)
+  function setup(rates: RateTable = DEFAULT_RATE_TABLE, priceRegistry: ReadonlyMap<string, import('./types').ProductLine> = new Map()) {
+    const store = new InMemoryStripeStore([AFFILIATE, AFFILIATE_2], rates, priceRegistry)
     const provider = new MockStripeProvider(SECRET)
     return { store, provider }
   }
@@ -236,12 +237,31 @@ describe('stripe-webhook handler', () => {
     expect(store.commissions).toHaveLength(0)
   })
 
-  it('creates NO commission when the product line cannot be resolved', async () => {
-    const { store, provider } = setup()
-    const event = checkoutEvent({ metadata: {} })
+  it('resolves a metadata-free checkout through its exact registered Price ID', async () => {
+    const { store, provider } = setup(DEFAULT_RATE_TABLE, new Map([['false:price_test_entry', 'entry_package']]))
+    const event = checkoutEvent({ metadata: {}, line_items: { data: [{ price: { id: 'price_test_entry' } }] } })
     const res = await webhookHandler(signedRequest(event), { store, provider })
-    expect((await res.json()).reason).toBe('no_product_line')
+    expect(res.status).toBe(200)
+    expect((await res.json()).commission).toBe(true)
+    expect(store.commissions).toHaveLength(1)
+  })
+
+  it('keeps unknown Price IDs retryable and rejects mixed baskets without commission', async () => {
+    const { store, provider } = setup()
+    const unknown = checkoutEvent({ metadata: {}, line_items: { data: [{ price: 'price_unknown' }] } })
+    const retry = await webhookHandler(signedRequest(unknown), { store, provider })
+    expect(retry.status).toBe(500)
+    expect([...store.webhookEvents.values()][0].processedAt).toBeNull()
     expect(store.commissions).toHaveLength(0)
+
+    const mixedSetup = setup(DEFAULT_RATE_TABLE, new Map([
+      ['false:price_entry', 'entry_package'], ['false:price_book', 'book'],
+    ]))
+    const mixed = checkoutEvent({ metadata: {}, line_items: { data: [{ price: 'price_entry' }, { price: 'price_book' }] } }, 'evt_mixed_basket')
+    const mixedResponse = await webhookHandler(signedRequest(mixed), mixedSetup)
+    expect(mixedResponse.status).toBe(200)
+    expect((await mixedResponse.json()).reason).toBe('mixed_product_lines_no_commission')
+    expect(mixedSetup.store.commissions).toHaveLength(0)
   })
 })
 

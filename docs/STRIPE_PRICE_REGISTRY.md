@@ -1,53 +1,54 @@
-# Stripe Price Registry
+# Stripe exact Price ID registry
 
-The registry provides a verified fallback for Stripe Checkout Sessions whose
-product_line metadata is absent. Resolution priority remains:
+Classification order:
+1. Explicit valid product_line metadata.
+2. Exact Checkout line-item Price IDs matched to active, verified registry rows
+   for the signed event livemode.
+3. Unknown IDs remain retryable and create no commission.
+4. Mixed product-line baskets are rejected for commission purposes.
 
-1. Explicit, valid metadata.product_line (and existing compatibility metadata).
-2. payment_link ID matched to an active, verified row in stripe_price_registry.
-3. No product line means no commission. The webhook records no_product_line.
+The registry does not set rates or create a second ledger. Existing
+stripe_product_line_rates and stripe_commission_entries remain canonical.
 
-The registry does not set commission rates. The existing
-stripe_product_line_rates table remains the sole live rate source. It does not
-create a second commission ledger, alter Stripe objects, create Payment Links,
-or initiate payouts.
+## Stripe catalogue evidence
 
-## Registry activation requirements
+A read-only catalogue inspection on 2026-12-05 returned 61 products, 71 prices
+and 99 Payment Links, with no additional pages. Six live, active, one-time
+Price IDs matched the Extra Tickets / Free Entry Booster products. Their exact
+IDs, Product IDs, names and amounts are recorded in migration 0012.
 
-No registry rows are seeded because actual Stripe Payment Link IDs and Price IDs
-must be read from the Stripe Dashboard and independently checked against the
-product catalogue before classification is enabled. Do not guess IDs from URLs.
+All six rows are seeded inactive and unverified. Catalogue retrieval proves
+that the IDs exist; it does not constitute independent finance approval of
+their commission classification. Activation requires a second authorised
+finance/admin reviewer. No test-mode Price IDs were returned by this live
+catalogue read, so none are invented or seeded.
 
-For each verified checkout product, record:
-- the exact plink_ ID from Stripe;
-- the exact price_ ID, if applicable;
-- the approved product line and a human-readable label;
-- currency and amount in minor units when confirmed.
+## Runtime controls
 
-Rows are inert by default (active=false). The database rejects activation unless
-both verified_at and verified_by are present. Only administrators can read
-the table through client RLS; writes are reserved for the controlled database
-administration path. The webhook's service-role store reads only active,
-verified mappings.
+- Checkout line items are retrieved from Stripe by Checkout Session ID.
+- payment_intent.succeeded must resolve to exactly one Checkout Session.
+- Missing Price IDs, missing livemode, Stripe API failures, registry read
+  failures, unknown IDs and over-limit line items fail closed with retryable 500.
+- Every Price ID in a basket must resolve to the same product line.
+- Registry lookup is scoped by livemode, preventing test/live cross-resolution.
+- Explicit metadata takes precedence over Price ID lookup.
+- Rates remain in stripe_product_line_rates; commissions remain in the existing
+  stripe_commission_entries ledger.
+- Existing signature verification, event idempotency, reversals and payout
+  reconciliation remain unchanged.
+- Migration 0012 is a PR artifact only; it has not been applied to Supabase.
+- No Stripe products, prices, links, webhooks, Connect accounts or payouts were
+  modified.
 
-## Safety / reconciliation
+## Release gates
 
-- Metadata always takes precedence over the registry.
-- Unknown, inactive, or unverified Payment Links do not earn a commission.
-- Rates continue to load from stripe_product_line_rates; no code fallback is
-  used in live mode.
-- Existing webhook signature verification, event idempotency, canonical
-  payment-intent deduplication, refund/dispute reversals, and payout approval
-  gates remain unchanged.
-- The migration is a PR artifact only. It has not been applied to Supabase.
-- No Stripe Payment Link, Product, Price, webhook, Connect account, or payout
-  object is created or modified by this work.
-
-## Verification before activation
-
-1. Reconcile this migration with the complete deployed migration history.
-2. Independently verify each Stripe ID and its product line in the Stripe Dashboard.
-3. Insert rows inactive, review them, then activate only after a second-person check.
-4. Send a test-mode Checkout Session with and without metadata; verify the registry
-   fallback creates at most one commission and uses the approved DB rate.
-5. Confirm unknown/unverified IDs are marked no_product_line.
+1. Reconcile migration history and dependencies, including migrations 0007/0008
+   and PR #11, before applying any migration.
+2. Independently verify the six product classifications and activate only after
+   second-person finance review.
+3. Obtain exact test-mode Price IDs from Stripe test mode before adding
+   livemode=false rows; do not fabricate test fixtures as production evidence.
+4. Test metadata-first resolution, single-line baskets, mixed baskets, unknown
+   IDs, API failures, retry redelivery, duplicate events and refunds in test mode.
+5. Resolve separate payout dual-approval, 14-day age, minimum, per-affiliate
+   cap, daily cap and human-review holds before enabling transfers.
