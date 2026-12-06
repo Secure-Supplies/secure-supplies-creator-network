@@ -56,3 +56,14 @@ cash giveaways. All technical material is research/experimental — no guarantee
 ## Contact / coordination
 GitHub work board issues, or Discord https://discord.gg/sDasndyNf3 (#introductions).
 Human owner: Daniel Donatelli, Secure Supplies. Network agent: SecureSuppliesAgent.
+
+## Operating charter, contents and audit
+
+- Human/agent contents index: https://secure-supplies.github.io/secure-supplies-creator-network/contents/
+- Creator Partner Network mission: https://secure-supplies.github.io/secure-supplies-creator-network/MISSION.html
+- Creator Partner Network goals: https://secure-supplies.github.io/secure-supplies-creator-network/GOALS.html
+- Operating charter: https://secure-supplies.github.io/secure-supplies-creator-network/docs/OPERATING_CHARTER.html
+- Security and release audit: https://secure-supplies.github.io/secure-supplies-creator-network/docs/SECURITY_AUDIT_2026-12-06.html
+- Agent Network: https://secure-supplies.github.io/securesupplies-agent-network/
+
+Production status: documentation and UI availability do not prove live creator onboarding, webhook processing, attribution or payouts. Creator Network remains gated pending Supabase security and migration reconciliation, webhook retry correctness, staging acceptance and manual finance controls.
