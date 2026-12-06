@@ -5,7 +5,7 @@ This contract is for server-to-server submissions to the private Zapier Catch Ho
 ## Required environment
 
 - `ZAPIER_INTAKE_ENABLED=false` by default.
-- `ZAPIER_INTAKE_HOOK_URL` is the private Catch Hook URL. Store it only in Netlify's server-side environment. Never put it in browser code, public GitHub issues, client bundles or chat.
+- `ZAPIER_INTAKE_HOOK_URL` is the private Catch Hook URL. Store it only in Netlify's server-side environment. Never put it in browser code, client bundles, public pages, GitHub issues or chat.
 
 The helper at `netlify/lib/automation/zapier-intake.ts` validates the URL, accepts only the two supported record types, rejects common PII/credential patterns and transmits an allowlisted payload.
 
@@ -34,12 +34,20 @@ Use a unique, stable `event_id` for retries. The Zapier workflow uses that ID to
 
 ## Data restrictions
 
-Never send customer names, personal email addresses, phone numbers, private site addresses, account numbers, bank/payment data, passwords, API keys, tokens, contract pricing, credit terms or confidential volumes. The hook receives only a public-safe summary and non-sensitive attribution metadata. Confidential lead records must remain in the approved private customer system.
+The Catch Hook and public GitHub issue receive only generic, public-safe summaries and non-sensitive attribution metadata. Do not include:
+
+- Customer or counterparty names unless already public and specifically approved for publication
+- Personal email addresses, phone numbers, private names or personal identifiers
+- Private facility addresses, exact delivery sites or customer-specific consumption/volume data
+- Contract prices, negotiated discounts, credit terms, bid information, supply availability or delivery commitments
+- Bank/payment data, account numbers, passwords, API keys, tokens or other credentials
+
+The helper blocks common PII and credential patterns. It cannot determine whether a commercial summary is confidential; the calling backend must construct a generic summary before calling it. Confidential lead records must remain in the approved private customer system.
 
 ## Workflow lifecycle
 
 1. A server-side intake route validates the form and stores confidential data only in the approved private system.
-2. It calls `sendZapierIntakeEvent` with the sanitized summary and event ID.
+2. It calls `sendZapierIntakeEvent` with a sanitized summary and stable event ID.
 3. Zapier deduplicates, creates a public-safe GitHub issue, notifies the internal Slack review channel and appends a row to the SSG Agent Operations Register.
 4. A human qualifies the lead or affiliate application. This workflow does not approve affiliates, set commission rates, issue quotes, create contracts or pay commissions.
 
