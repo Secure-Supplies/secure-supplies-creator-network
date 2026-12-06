@@ -1,0 +1,51 @@
+name: Supabase Auth Profile Provisioning Test
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/0007_auth_profile_provisioning.sql"
+      - "supabase/tests/profile-provisioning/**"
+      - ".github/workflows/supabase-profile-provisioning-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-17-profile-provisioning:
+    name: PostgreSQL 17 Auth profile provisioning
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ssg_profile_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ssg_profile_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create minimal Supabase Auth fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d ssg_profile_test -f supabase/tests/profile-provisioning/fixture.sql
+      - name: Apply migration 0007
+        env:
+          PGPASSWORD: postgres
+        run: psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d ssg_profile_test -f supabase/migrations/0007_auth_profile_provisioning.sql
+      - name: Test signup profile provisioning and privilege boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d ssg_profile_test -f supabase/tests/profile-provisioning/assertions.sql
