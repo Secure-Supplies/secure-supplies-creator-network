@@ -3,7 +3,7 @@ import { sendTelegramAdminAlert } from "./notify";
 
 const env = {
   TELEGRAM_COMMANDS_ENABLED: "true",
-  TELEGRAM_BOT_TOKEN: "telegram-token-sentinel",
+  TELEGRAM_BOT_TOKEN: "123456:TEST_TOKEN_SENTINEL",
   TELEGRAM_ADMIN_ALERT_CHAT_ID: "12345",
   ALLOWED_ADMIN_CHAT_IDS: "12345",
 };
