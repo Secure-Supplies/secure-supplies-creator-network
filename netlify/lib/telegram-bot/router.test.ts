@@ -3,11 +3,11 @@ import { routeTelegramUpdate } from "./router";
 
 const baseEnv = {
   TELEGRAM_COMMANDS_ENABLED: "true",
-  TELEGRAM_BOT_TOKEN: "configured",
-  TELEGRAM_WEBHOOK_SECRET: "configured",
+  TELEGRAM_BOT_TOKEN: "telegram-secret-sentinel",
+  TELEGRAM_WEBHOOK_SECRET: "webhook-secret-sentinel",
   ALLOWED_ADMIN_CHAT_IDS: "12345",
   ALLOWED_ADMIN_USER_IDS: "67890",
-  SSG_GITHUB_TOKEN: "configured",
+  SSG_GITHUB_TOKEN: "github-token-sentinel",
 };
 
 const update = (text: string, updateId = 101) => ({
@@ -34,10 +34,12 @@ describe("Telegram admin command router", () => {
     expect(result?.text).toContain("/job <department> | <objective>");
   });
 
-  it("does not expose secrets in the status response", async () => {
+  it("does not expose secret values in the status response", async () => {
     const result = await routeTelegramUpdate(update("/status"), baseEnv);
     expect(result?.text).toContain("GitHub intake configured: yes");
-    expect(result?.text).not.toContain("configured");
+    expect(result?.text).not.toContain("telegram-secret-sentinel");
+    expect(result?.text).not.toContain("webhook-secret-sentinel");
+    expect(result?.text).not.toContain("github-token-sentinel");
   });
 
   it("blocks private contact data before creating an issue", async () => {
