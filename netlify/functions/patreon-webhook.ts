@@ -1,14 +1,17 @@
-import { json, isDemoMode } from '../lib/env'
+import { createHash } from 'node:crypto'
+import { json, isDemoMode, env } from '../lib/env'
 import { verifyPatreonSignature, hashEmail } from '../lib/patreon'
+import { createPatreonEventId, resolvePatreonOfferId } from '../lib/patreon-webhook'
 import { hasSupabaseConfig, serviceClient } from '../lib/supabase'
 
 /**
- * patreon-webhook — receives members:create / members:update /
- * members:delete and pledge events from Patreon.
+ * Receives Patreon member lifecycle events.
  *
  * Security:
- *  - HMAC signature verified against the RAW body before parsing.
- *  - Idempotent: duplicate events (same source + event id) are ignored.
+ * - Verify HMAC against the raw body before parsing.
+ * - Persist a stable event identifier and retry unprocessed events.
+ * - Require an explicit Patreon tier -> active SSG offer mapping.
+ * - Mark processed only after the conversion is persisted successfully.
  */
 export default async (req: Request) => {
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
@@ -25,63 +28,132 @@ export default async (req: Request) => {
     return json({ ok: false, error: 'invalid_signature' }, 401)
   }
 
-  let payload: Record<string, unknown>
+  let payload: Record<string, any>
   try {
-    payload = JSON.parse(rawBody) as Record<string, unknown>
+    payload = JSON.parse(rawBody) as Record<string, any>
   } catch {
     return json({ ok: false, error: 'invalid_json' }, 400)
   }
 
-  const data = payload.data as { id?: string; attributes?: Record<string, unknown> } | undefined
-  const externalEventId = `${eventType}:${data?.id ?? 'unknown'}:${String(
-    (data?.attributes?.last_charge_date as string) ?? '',
-  )}`
-
-  const db = serviceClient()
-
-  // Idempotency: unique (source, external_event_id)
-  const { error: insertError } = await db.from('webhook_events').insert({
-    source: 'patreon',
-    event_type: eventType,
-    external_event_id: externalEventId,
-    signature_verified: true,
-    raw_payload: payload,
-  })
-  if (insertError) {
-    if (insertError.code === '23505') {
-      return json({ ok: true, duplicate: true, message: 'Event already processed.' })
-    }
-    return json({ ok: false, error: 'persist_failed' }, 500)
+  const data = payload.data
+  if (!data?.id || typeof data.id !== 'string') {
+    return json({ ok: false, error: 'invalid_event' }, 400)
   }
 
-  // Build a pending conversion record for member payment events.
-  const attrs = data?.attributes ?? {}
-  const email = attrs.email as string | undefined
-  const chargeStatus = attrs.last_charge_status as string | undefined
-  const entitledCents = attrs.currently_entitled_amount_cents as number | undefined
+  const externalEventId = createPatreonEventId(eventType, rawBody)
+  const db = serviceClient()
 
-  if (chargeStatus === 'Paid' && typeof entitledCents === 'number' && data?.id) {
-    // Match pending attribution by Patreon user id or email hash.
+  // Replays of a completed event are acknowledged. An earlier failed event is retried.
+  const { data: existingEvent, error: lookupError } = await db
+    .from('webhook_events')
+    .select('id, processed_at')
+    .eq('source', 'patreon')
+    .eq('external_event_id', externalEventId)
+    .maybeSingle()
+
+  if (lookupError) return json({ ok: false, error: 'event_lookup_failed' }, 500)
+  if (existingEvent?.processed_at) {
+    return json({ ok: true, duplicate: true, message: 'Event already processed.' })
+  }
+
+  if (!existingEvent) {
+    const { error: insertError } = await db.from('webhook_events').insert({
+      source: 'patreon',
+      event_type: eventType,
+      external_event_id: externalEventId,
+      signature_verified: true,
+      raw_payload: payload,
+    })
+
+    if (insertError && insertError.code !== '23505') {
+      return json({ ok: false, error: 'persist_failed' }, 500)
+    }
+
+    // A concurrent delivery may have inserted the row after the first lookup.
+    if (insertError?.code === '23505') {
+      const { data: racedEvent, error: racedLookupError } = await db
+        .from('webhook_events')
+        .select('id, processed_at')
+        .eq('source', 'patreon')
+        .eq('external_event_id', externalEventId)
+        .maybeSingle()
+
+      if (racedLookupError || !racedEvent) {
+        return json({ ok: false, error: 'event_retry_lookup_failed' }, 500)
+      }
+      if (racedEvent.processed_at) {
+        return json({ ok: true, duplicate: true, message: 'Event already processed.' })
+      }
+    }
+  }
+
+  const markFailed = async (code: string) => {
+    await db
+      .from('webhook_events')
+      .update({ processing_error: code })
+      .eq('source', 'patreon')
+      .eq('external_event_id', externalEventId)
+  }
+
+  const attrs = data.attributes ?? {}
+  const chargeStatus = attrs.last_charge_status
+  const entitledCents = attrs.currently_entitled_amount_cents
+
+  if (chargeStatus === 'Paid' && Number.isSafeInteger(entitledCents) && entitledCents > 0) {
+    const tierIds = (data.relationships?.currently_entitled_tiers?.data ?? [])
+      .map((tier: { id?: unknown }) => tier?.id)
+      .filter((id: unknown): id is string => typeof id === 'string')
+
+    const offerId = resolvePatreonOfferId(tierIds, env('PATREON_TIER_OFFER_MAP'))
+    if (!offerId) {
+      await markFailed('patreon_tier_mapping_missing')
+      return json({ ok: false, retryable: true, error: 'patreon_tier_mapping_missing' }, 503)
+    }
+
+    const { data: offer, error: offerError } = await db
+      .from('offers')
+      .select('id, kind, currency, is_active')
+      .eq('id', offerId)
+      .maybeSingle()
+
+    if (offerError || !offer || offer.is_active !== true ||
+      !['monthly_membership', 'annual_membership'].includes(offer.kind)) {
+      await markFailed('patreon_offer_mapping_invalid')
+      return json({ ok: false, retryable: true, error: 'patreon_offer_mapping_invalid' }, 503)
+    }
+
+    const email = typeof attrs.email === 'string' ? attrs.email : undefined
     const emailHash = email ? hashEmail(email) : null
-    await db.from('conversions').upsert(
+    const { error: conversionError } = await db.from('conversions').upsert(
       {
         external_transaction_id: externalEventId,
         source: 'patreon_membership',
-        offer_id: null, // resolved during reconciliation against tier mapping
+        offer_id: offer.id,
         customer_ref_hash: emailHash,
-        currency: 'USD',
+        currency: offer.currency ?? 'USD',
         gross_amount_minor: entitledCents,
-        occurred_at: (attrs.last_charge_date as string) ?? new Date().toISOString(),
+        occurred_at: typeof attrs.last_charge_date === 'string'
+          ? attrs.last_charge_date
+          : new Date().toISOString(),
       },
       { onConflict: 'source,external_transaction_id', ignoreDuplicates: true },
     )
+
+    if (conversionError) {
+      await markFailed('patreon_conversion_persist_failed')
+      return json({ ok: false, retryable: true, error: 'conversion_persist_failed' }, 500)
+    }
   }
 
-  await db
+  const { error: processedError } = await db
     .from('webhook_events')
-    .update({ processed_at: new Date().toISOString() })
+    .update({ processed_at: new Date().toISOString(), processing_error: null })
     .eq('external_event_id', externalEventId)
     .eq('source', 'patreon')
+
+  if (processedError) {
+    return json({ ok: false, retryable: true, error: 'event_finalize_failed' }, 500)
+  }
 
   return json({ ok: true })
 }
