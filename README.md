@@ -70,3 +70,10 @@ Shop attribution is implemented via creator promo codes + CSV sales imports
 
 Policy pages and agreement templates are drafts for counsel review — not legal advice.
 © 2026 Daniel Donatelli / Donatelli LLC d/b/a Secure Supplies Group. All rights reserved.
+
+
+## Operating model and navigation
+
+- [Human and agent contents index](contents/README.md)
+- [Creator Partner Network operating charter](docs/OPERATING_CHARTER.md)
+- [Agent directives](AGENTS.md)
