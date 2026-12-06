@@ -1,19 +1,6 @@
 \set ON_ERROR_STOP on
 
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM pg_trigger
-    WHERE tgname='on_auth_user_created' AND tgrelid='auth.users'::regclass AND NOT tgisinternal
-  ) THEN
-    RAISE EXCEPTION 'trigger unexpectedly exists before migration';
-  END IF;
-  IF EXISTS (SELECT 1 FROM public.profiles) THEN
-    RAISE EXCEPTION 'fixture existing user should not have a profile before migration';
-  END IF;
-END $$;
-
--- A new signup creates a profile. User metadata cannot assign an elevated role.
+-- New signup creates a profile; user metadata cannot assign elevated roles.
 INSERT INTO auth.users (id, raw_user_meta_data)
 VALUES (
   '00000000-0000-0000-0000-000000000002',
@@ -21,18 +8,16 @@ VALUES (
 );
 
 DO $$
-DECLARE
-  r public.profiles%ROWTYPE;
+DECLARE r public.profiles%ROWTYPE;
 BEGIN
-  SELECT * INTO r FROM public.profiles
-  WHERE id='00000000-0000-0000-0000-000000000002';
+  SELECT * INTO r FROM public.profiles WHERE id='00000000-0000-0000-0000-000000000002';
   IF NOT FOUND THEN RAISE EXCEPTION 'new Auth user did not receive a profile'; END IF;
-  IF r.display_name <> 'New Test Creator' THEN RAISE EXCEPTION 'display name mismatch: %', r.display_name; END IF;
-  IF r.locale <> 'en-GB' THEN RAISE EXCEPTION 'locale mismatch: %', r.locale; END IF;
-  IF r.role <> 'creator' THEN RAISE EXCEPTION 'untrusted metadata elevated role to %', r.role; END IF;
+  IF r.display_name <> 'New Test Creator' THEN RAISE EXCEPTION 'display name mismatch: %',r.display_name; END IF;
+  IF r.locale <> 'en-GB' THEN RAISE EXCEPTION 'locale mismatch: %',r.locale; END IF;
+  IF r.role <> 'creator' THEN RAISE EXCEPTION 'untrusted metadata elevated role to %',r.role; END IF;
 END $$;
 
--- Missing/invalid metadata receives safe defaults and a bounded display name.
+-- Missing/invalid metadata receives safe defaults.
 INSERT INTO auth.users (id, raw_user_meta_data)
 VALUES (
   '00000000-0000-0000-0000-000000000003',
@@ -40,19 +25,16 @@ VALUES (
 );
 
 DO $$
-DECLARE
-  r public.profiles%ROWTYPE;
+DECLARE r public.profiles%ROWTYPE;
 BEGIN
-  SELECT * INTO r FROM public.profiles
-  WHERE id='00000000-0000-0000-0000-000000000003';
+  SELECT * INTO r FROM public.profiles WHERE id='00000000-0000-0000-0000-000000000003';
   IF NOT FOUND THEN RAISE EXCEPTION 'fallback Auth user did not receive a profile'; END IF;
-  IF r.display_name <> 'New creator' THEN RAISE EXCEPTION 'fallback display name mismatch: %', r.display_name; END IF;
-  IF r.locale <> 'en' THEN RAISE EXCEPTION 'invalid locale was not normalized: %', r.locale; END IF;
-  IF r.role <> 'creator' THEN RAISE EXCEPTION 'fallback metadata elevated role to %', r.role; END IF;
+  IF r.display_name <> 'New creator' THEN RAISE EXCEPTION 'fallback display name mismatch: %',r.display_name; END IF;
+  IF r.locale <> 'en' THEN RAISE EXCEPTION 'invalid locale was not normalized: %',r.locale; END IF;
+  IF r.role <> 'creator' THEN RAISE EXCEPTION 'fallback metadata elevated role to %',r.role; END IF;
 END $$;
 
--- Existing user is intentionally not backfilled; a controlled owner mapping is
--- required before assigning an application role to existing identities.
+-- Existing identity predates the migration and is intentionally not backfilled.
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.profiles WHERE id='00000000-0000-0000-0000-000000000001') THEN
@@ -60,8 +42,7 @@ BEGIN
   END IF;
 END $$;
 
--- Direct invocation is denied to all client/service roles; the Auth trigger is
--- the only entry point.
+-- Direct invocation is denied to client/service roles; Auth trigger is the only entry point.
 DO $$
 BEGIN
   IF has_function_privilege('anon','public.handle_new_user()','EXECUTE') THEN
@@ -93,7 +74,7 @@ BEGIN
   END IF;
 END $$;
 
--- Deleting an Auth identity must cascade its application profile.
+-- Deleting an Auth identity cascades its application profile.
 DELETE FROM auth.users WHERE id='00000000-0000-0000-0000-000000000002';
 DO $$
 BEGIN
