@@ -3,6 +3,18 @@ import { verifyPatreonSignature, hashEmail } from '../lib/patreon'
 import { createPatreonEventId, resolvePatreonOfferId } from '../lib/patreon-webhook'
 import { hasSupabaseConfig, serviceClient } from '../lib/supabase'
 
+type PatreonPayload = {
+  data?: {
+    id?: string
+    attributes?: Record<string, unknown>
+    relationships?: {
+      currently_entitled_tiers?: {
+        data?: Array<{ id?: string }>
+      }
+    }
+  }
+}
+
 /**
  * Receives Patreon member lifecycle events.
  *
@@ -27,9 +39,9 @@ export default async (req: Request) => {
     return json({ ok: false, error: 'invalid_signature' }, 401)
   }
 
-  let payload: Record<string, any>
+  let payload: PatreonPayload
   try {
-    payload = JSON.parse(rawBody) as Record<string, any>
+    payload = JSON.parse(rawBody) as PatreonPayload
   } catch {
     return json({ ok: false, error: 'invalid_json' }, 400)
   }
@@ -96,10 +108,11 @@ export default async (req: Request) => {
   const chargeStatus = attrs.last_charge_status
   const entitledCents = attrs.currently_entitled_amount_cents
 
-  if (chargeStatus === 'Paid' && Number.isSafeInteger(entitledCents) && entitledCents > 0) {
+  if (chargeStatus === 'Paid' && Number.isSafeInteger(entitledCents) &&
+    typeof entitledCents === 'number' && entitledCents > 0) {
     const tierIds = (data.relationships?.currently_entitled_tiers?.data ?? [])
-      .map((tier: { id?: unknown }) => tier?.id)
-      .filter((id: unknown): id is string => typeof id === 'string')
+      .map(tier => tier.id)
+      .filter((id): id is string => typeof id === 'string')
 
     const offerId = resolvePatreonOfferId(tierIds, env('PATREON_TIER_OFFER_MAP'))
     if (!offerId) {
@@ -121,6 +134,10 @@ export default async (req: Request) => {
 
     const email = typeof attrs.email === 'string' ? attrs.email : undefined
     const emailHash = email ? hashEmail(email) : null
+    const lastChargeDate = typeof attrs.last_charge_date === 'string'
+      ? attrs.last_charge_date
+      : new Date().toISOString()
+
     const { error: conversionError } = await db.from('conversions').upsert(
       {
         external_transaction_id: externalEventId,
@@ -129,9 +146,7 @@ export default async (req: Request) => {
         customer_ref_hash: emailHash,
         currency: offer.currency ?? 'USD',
         gross_amount_minor: entitledCents,
-        occurred_at: typeof attrs.last_charge_date === 'string'
-          ? attrs.last_charge_date
-          : new Date().toISOString(),
+        occurred_at: lastChargeDate,
       },
       { onConflict: 'source,external_transaction_id', ignoreDuplicates: true },
     )
