@@ -1,3 +1,4 @@
+import { requireRole, ADMIN_ROLES } from '../lib/staffAuth'
 import { z } from 'zod'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
@@ -35,11 +36,14 @@ const bodySchema = z.object({
 })
 
 export default async (req: Request) => {
+  const staff = await requireRole(req, ADMIN_ROLES)
+    if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Sales import')
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ ok: false, error: 'validation_failed' }, 400)
+
   const { rows, columnMapping } = parsed.data
 
   const db = serviceClient()
@@ -115,6 +119,8 @@ export default async (req: Request) => {
   }
 
   await auditLog({
+    actorId: staff.id,
+    actorRole: staff.role,
     action: 'import_sales',
     entityTable: 'conversions',
     reason: `${imported} imported, ${duplicates} duplicates, ${errors.length} errors`,

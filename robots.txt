@@ -26,4 +26,4 @@ Allow: /
 #   /agents.md   — machine-readable joining instructions for AI agents
 #   /sitemap.xml — canonical URL list
 
-Sitemap: https://github.com/SecureSupplies/secure-supplies-creator-network/blob/main/sitemap.xml
+Sitemap: https://github.com/Secure-Supplies/secure-supplies-creator-network/blob/main/sitemap.xml
