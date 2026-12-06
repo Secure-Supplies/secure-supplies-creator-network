@@ -20,17 +20,23 @@ export interface ZapierIntakeResult {
 
 type Env = Record<string, string | undefined>;
 
+const SENSITIVE_PATTERNS = [
+  /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
+  /\+?\d[\d\s().-]{7,}\d/,
+  /(?:gh[pousr]_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|\d{8,10}:[A-Za-z0-9_-]{25,})/,
+  /\b(?:bank account|routing number|iban|swift|password|private key|api key|secret token)\b/i,
+  /(?:[$€£฿]\s*\d|\b(?:USD|EUR|GBP|THB)\s*\d)/i,
+  /\b\d[\d,]*(?:\.\d+)?\s?(?:gal(?:lons?)?|bbl|barrels?|mt|tonnes?|tons?|kg|lit(?:er|re)s?|scf|mcf|mm?btu|dth)\b/i,
+  /\b(?:price|pricing|quote|quotation|bid|margin|spread|net\s*\d+|credit terms|payment terms|contract price|contract rate|fob|cif|take-or-pay|volume commitment|delivery address|site address)\b/i,
+  /\b\d{1,5}\s+[A-Z0-9 .'-]+(?:street|st|road|rd|avenue|ave|boulevard|blvd|drive|dr|suite|unit)\b/i,
+];
+
 function clean(value: string, max: number): string {
   return value.trim().replace(/\s+/g, " ").slice(0, max);
 }
 
 function hasSensitiveData(value: string): boolean {
-  return (
-    /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(value) ||
-    /\+?\d[\d\s().-]{7,}\d/.test(value) ||
-    /(?:gh[pousr]_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|\d{8,10}:[A-Za-z0-9_-]{25,})/.test(value) ||
-    /\b(?:bank account|routing number|iban|swift|password|private key|api key|secret token)\b/i.test(value)
-  );
+  return SENSITIVE_PATTERNS.some((pattern) => pattern.test(value));
 }
 
 export async function sendZapierIntakeEvent(

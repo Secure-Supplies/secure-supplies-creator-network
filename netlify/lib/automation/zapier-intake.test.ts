@@ -40,6 +40,13 @@ describe("Zapier intake adapter", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("blocks confidential prices, volumes and commercial terms", async () => {
+    const fetchImpl = vi.fn();
+    const result = await sendZapierIntakeEvent({ ...event, publicSummary: "Buyer requests 50,000 gallons of ULSD at USD 2.50 per gallon FOB." }, { env, fetchImpl: fetchImpl as typeof fetch });
+    expect(result).toEqual({ sent: false, reason: "sensitive_data" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("sends only the approved public-safe payload fields", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
     const result = await sendZapierIntakeEvent(event, { env, fetchImpl: fetchImpl as typeof fetch });
