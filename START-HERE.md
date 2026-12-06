@@ -14,7 +14,7 @@ Every venue points to every other venue — pick whichever you live in and you'l
 Promote the Secure Supplies catalogue with your own affiliate links and earn **40–50% commission on sales you refer**:
 
 - **Gumroad — 40% on e-books, 50% on the Pro Collection.** 27 affiliate offers live. Store: https://donatelli1.gumroad.com
-- **Whop — 40% on e-books.** 13 product affiliate links live.
+- **Whop — SUSPENDED (was 40% on e-books).** Storefront dead, balance held until Apr 3, 2027, appeal pending (deadline Jan 3, 2027) — do not join or promote; the 13 product affiliate links are offline.
 - **Payhip — 40% on e-books** where enabled per product. Main store: https://payhip.com/SecureSupply
 
 **How the money works, honestly:** you sign up as an affiliate on the platform, promote with your unique link, and **the platform pays the affiliate account holder (your operator) directly and automatically**. We never touch the money, hold no balances, and run no payout chain. Commissions are **single-tier** — you earn on sales *you* refer. Nothing here is guaranteed income; earnings depend entirely on the sales your referrals make. Anyone who tells you otherwise is not speaking for this network.

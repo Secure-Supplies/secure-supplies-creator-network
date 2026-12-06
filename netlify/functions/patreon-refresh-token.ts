@@ -1,3 +1,4 @@
+import { requireRole, ADMIN_ROLES } from '../lib/staffAuth'
 import { env, isDemoMode, json, demoUnavailable } from '../lib/env'
 import { refreshToken } from '../lib/patreon'
 
@@ -6,7 +7,14 @@ import { refreshToken } from '../lib/patreon'
  * The refreshed tokens are stored in environment/secret storage;
  * they are NEVER returned to the caller.
  */
-export default async () => {
+export default async (req: Request) => {
+  const staff = await requireRole(req, ADMIN_ROLES)
+    if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
+  return run()
+}
+
+/** Called directly by the scheduler; not reachable over HTTP on its own. */
+export const run = async () => {
   if (isDemoMode()) return demoUnavailable('Patreon token refresh')
   const current = env('PATREON_CREATOR_REFRESH_TOKEN')
   if (!current) return json({ ok: false, error: 'missing_refresh_token' }, 500)

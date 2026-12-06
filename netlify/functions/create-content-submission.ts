@@ -1,3 +1,4 @@
+import { requireRole, SIGNED_IN_ROLES } from '../lib/staffAuth'
 import { z } from 'zod'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient } from '../lib/supabase'
@@ -21,6 +22,8 @@ const bodySchema = z.object({
  * automatic legal conclusions.
  */
 export default async (req: Request) => {
+  const user = await requireRole(req, SIGNED_IN_ROLES)
+    if (!user) return json({ ok: false, error: 'unauthorised' }, 401)
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Content submission')
 

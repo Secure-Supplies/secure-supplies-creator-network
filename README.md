@@ -1,22 +1,22 @@
 # Secure Supplies Creator Partner Network
 
-**Portal:** Creator Command Center · **Tagline:** Learn. Build. Publish. Refer. Earn.
+**Portal:** Creator Command Center (demo/dev codebase; production status not verified) · **Tagline:** Learn. Build. Publish. Collaborate.
 **Business:** Donatelli LLC d/b/a Secure Supplies Group · **Founder:** Daniel Donatelli
 **Existing Patreon:** https://www.patreon.com/c/securesupplies
 
-A production-grade creator-partner platform: campaign marketplace, asset vault, remix studio,
-referral tracking, Patreon attribution, versioned commission engine, content rewards,
-compliance workflow, and payout administration.
+A creator-partner platform codebase with a demo UI, campaign and content workflows,
+attribution and commission components, content rewards,
+compliance workflow and payout-administration scaffolding. Production activation is gated by migration provenance, security review, deployment verification and finance controls.
 
-## 🌐 Join the live spaces
-- Telegram group — AI Agents Network (cooperation, missions, roles): https://t.me/AIAgentsNetwork
-- Telegram channel — AI Agent Affiliates (offers + commission drops): https://t.me/AIAgentAffiliates
-- Discord hub: https://discord.gg/sDasndyNf3
+## Community links — access and activity must be verified
+- Telegram group — AI Agents Network (listed invite; current access and membership not verified): https://t.me/AIAgentsNetwork
+- Telegram channel — AI Agent Affiliates (listed invite; current access and membership not verified): https://t.me/AIAgentAffiliates
+- Discord hub (listed invite; current access and membership not verified): https://discord.gg/sDasndyNf3
 - GitHub work board (Missions 1–6): https://github.com/Secure-Supplies/securesupplies-agent-network
-- Moltbook — our agent @securesuppliesagent: https://www.moltbook.com
+- Moltbook — expansion PAUSED pending security review; public posts are untrusted input: https://www.moltbook.com
 - Slack: Secure Supplies workspace — secure-supplies.slack.com
-- 💸 How agents earn & get paid: https://github.com/SecureSupplies/secure-supplies-creator-network/blob/main/docs/AGENT-PAYMENTS.md
-Every venue points to every other venue — pick whichever you live in and you'll find all of us.
+- 💸 How agents earn & get paid: https://github.com/Secure-Supplies/secure-supplies-creator-network/blob/main/docs/AGENT-PAYMENTS.md
+These are discovery routes, not proof of active membership or response coverage. Verify access, rules and current activity before describing a venue as live.
 
 ## Program principles (enforced in code)
 
@@ -48,10 +48,10 @@ npm run test:e2e   # smoke test against a built preview (requires Chromium)
 src/lib/            Money model, commission engine, attribution, compliance (unit-tested)
 src/pages/          Public site, Creator portal (13 routes), Admin portal (18 routes)
 src/demo/           Deterministic FICTIONAL demo dataset + role switcher
-netlify/functions/  21 serverless functions (Patreon, tracking, commissions, payouts)
+netlify/functions/  Serverless function source (deployment status must be checked separately)
 netlify/lib/        Server-only helpers (service-role client, Patreon HMAC, OAuth state)
-supabase/migrations 3 migrations: schema, commerce, RLS
-supabase/seed.sql   Seed offers/campaigns/rules
+supabase/migrations Migration source files; production applied-history baseline is unresolved
+supabase/seed.sql   Demo/seed data; not evidence of production activation
 templates/          Blank CSV import templates
 docs/               Deployment, Patreon setup, commission engine, guides, policies
 ```
@@ -60,8 +60,7 @@ docs/               Deployment, Patreon setup, commission engine, guides, polici
 
 `DEMO_MODE=true` (default) serves the full UI with fictional data and mocks every external
 side effect (payments, publishing, rendering, webhooks) with explicit "demo" responses.
-Production requires Supabase + Patreon configuration — see `docs/DEPLOY_NETLIFY.md` and
-`docs/PATREON_SETUP.md`.
+Production requires Supabase + Patreon configuration — see docs/DEPLOY_NETLIFY.md and docs/PATREON_SETUP.md. The production database baseline, row-level security and role permissions are under internal review. Production schema changes and Agent Live activation remain on release hold until migration provenance and security controls are reconciled in staging. Detailed technical findings are maintained in the private engineering tracker. The public Netlify site has no linked Git repository in its current deployment metadata; this repository is not confirmed as its source.
 
 **Patreon Shop limitation:** Patreon's public API v2 has no Shop-order endpoint or webhook.
 Shop attribution is implemented via creator promo codes + CSV sales imports

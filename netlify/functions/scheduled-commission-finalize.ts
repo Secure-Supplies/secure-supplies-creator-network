@@ -2,7 +2,7 @@
  * scheduled-commission-finalize — daily commission lifecycle advancement.
  * Schedule configured in netlify.toml (`@daily`).
  */
-import finalize from './finalize-commissions'
+import { run as finalize } from './finalize-commissions'
 
 export default async () => {
   const res = await finalize()

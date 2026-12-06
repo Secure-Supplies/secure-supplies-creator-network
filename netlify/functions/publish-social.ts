@@ -1,3 +1,4 @@
+import { requireRole, SIGNED_IN_ROLES } from '../lib/staffAuth'
 import { z } from 'zod'
 import { env, isDemoMode, json } from '../lib/env'
 
@@ -20,6 +21,8 @@ const bodySchema = z.object({
 })
 
 export default async (req: Request) => {
+  const user = await requireRole(req, SIGNED_IN_ROLES)
+    if (!user) return json({ ok: false, error: 'unauthorised' }, 401)
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) {

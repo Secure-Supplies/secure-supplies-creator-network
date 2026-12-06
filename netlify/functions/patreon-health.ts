@@ -1,8 +1,16 @@
+import { requireRole, ADMIN_ROLES } from '../lib/staffAuth'
 import { env, isDemoMode, json } from '../lib/env'
 import { hasSupabaseConfig, serviceClient } from '../lib/supabase'
 
 /** patreon-health — integration status for the admin dashboard. */
-export default async () => {
+export default async (req: Request) => {
+  const staff = await requireRole(req, ADMIN_ROLES)
+    if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
+  return run()
+}
+
+/** Called directly by the scheduler; not reachable over HTTP on its own. */
+export const run = async () => {
   const configured = {
     client_id: Boolean(env('PATREON_CLIENT_ID')),
     client_secret: Boolean(env('PATREON_CLIENT_SECRET')),

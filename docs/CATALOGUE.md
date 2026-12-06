@@ -46,7 +46,7 @@ https://donatelli1.gumroad.com
 | Platform | Commission |
 |----------|-----------|
 | Gumroad | 40% on e-books · **50% on the Pro Collection** ($99 bundle) |
-| Whop | 40% on e-books |
+| Whop | SUSPENDED — was 40% on e-books (storefront dead, balance held until Apr 3, 2027; do not join) |
 | Payhip | 40% on e-books, where enabled per product |
 
 **How payment works:** the platform tracks sales made through your unique affiliate
