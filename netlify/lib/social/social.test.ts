@@ -110,7 +110,7 @@ describe('telegram connector', () => {
 
   it('publishes, ingests human messages only, advances cursor, replies in thread', async () => {
     const m = tg()
-    const c = telegramConnector({ botToken: 'SECRET', chatId: '@ch', fetchImpl: m.fn })
+    const c = telegramConnector({ botToken: '123456:TEST_TOKEN_SENTINEL', chatId: '@ch', fetchImpl: m.fn })
     expect((await c.publish('hi')).remoteId).toBe('-100:55')
     const { items, cursor } = await c.fetchInbox(null)
     expect(items.length).toBe(1)
@@ -122,8 +122,8 @@ describe('telegram connector', () => {
 
   it('never leaks the bot token in error messages', async () => {
     const m = mockFetch({ sendMessage: () => [401, { ok: false, description: 'Unauthorized' }] })
-    const c = telegramConnector({ botToken: 'SECRET', chatId: '@ch', fetchImpl: m.fn })
-    await expect(c.publish('x')).rejects.toThrow('telegram_sendMessage_failed: Unauthorized')
+    const c = telegramConnector({ botToken: '123456:TEST_TOKEN_SENTINEL', chatId: '@ch', fetchImpl: m.fn })
+    await expect(c.publish('x')).rejects.toThrow('telegram_sendMessage_failed_401:Unauthorized')
     let msg = ''
     try {
       await c.publish('x')
@@ -137,7 +137,7 @@ describe('telegram connector', () => {
 describe('buildConnectors', () => {
   it('only builds connectors whose credentials are present', () => {
     expect(Object.keys(buildConnectors({}))).toEqual([])
-    expect(Object.keys(buildConnectors({ TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: '@c' }))).toEqual(['telegram'])
-    expect(Object.keys(buildConnectors({ BLUESKY_HANDLE: 'h', BLUESKY_APP_PASSWORD: 'p', TELEGRAM_BOT_TOKEN: 't' }))).toEqual(['bluesky'])
+    expect(Object.keys(buildConnectors({ TELEGRAM_BOT_TOKEN: '123456:TEST_TOKEN_SENTINEL', TELEGRAM_CHAT_ID: '@c' }))).toEqual(['telegram'])
+    expect(Object.keys(buildConnectors({ BLUESKY_HANDLE: 'h', BLUESKY_APP_PASSWORD: 'p', TELEGRAM_BOT_TOKEN: '123456:TEST_TOKEN_SENTINEL' }))).toEqual(['bluesky'])
   })
 })
