@@ -102,3 +102,11 @@ Public HTTP smoke checks returned 200 for `/`, `/offers/`, `/giveaways/`, `/give
 ---
 
 This is a technical operating audit, not a production security certification. Re-test after each remediation and before enabling any live payment or creator workflow.
+
+## P0 database helper hardening — search_path not pinned
+
+A follow-up catalog inspection found six public `SECURITY DEFINER` helper functions with no function-level `search_path` configuration: `current_app_role()`, `is_admin()`, `is_staff()`, `my_affiliate_id()`, `ge_is_tenant_member(uuid)` and `ge_my_tenant_ids()`. The `anon` and `authenticated` roles both have TEMP database privilege and EXECUTE permission on the role helpers. They do not have CREATE on the `public` schema, but unpinned name resolution in security-definer functions still requires hardening against temporary-object shadowing. Treat this as a **P0 potential privilege-escalation path**; no exploit attempt was made.
+
+The review-only SQL patch is `docs/sql/SECURITY_DEFINER_SEARCH_PATH_REMEDIATION.sql`. It pins the search path to `pg_catalog, public, auth, pg_temp` for each helper, placing the temporary schema last. Do not apply this patch to production until the migration-history/schema baseline is reconciled and the change has been tested in staging.
+
+After staging application, verify `proconfig` contains the pinned path for all six functions and run a negative security test matrix under both `anon` and `authenticated`: temporary objects must not alter helper results; role escalation must fail; RLS must still return zero unauthorized rows; finance-only payout access must remain finance-only. Re-run the full policy and grant audit after the patch.
