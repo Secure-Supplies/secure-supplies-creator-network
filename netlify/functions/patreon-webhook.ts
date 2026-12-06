@@ -1,6 +1,6 @@
 import { json, isDemoMode, env } from '../lib/env'
 import { verifyPatreonSignature, hashEmail } from '../lib/patreon'
-import { createPatreonEventId, resolvePatreonOfferId } from '../lib/patreon-webhook'
+import { createPatreonEventId, resolvePatreonOfferId, sanitizePatreonWebhookPayload } from '../lib/patreon-webhook'
 import { hasSupabaseConfig, serviceClient } from '../lib/supabase'
 
 type PatreonPayload = {
@@ -72,7 +72,7 @@ export default async (req: Request) => {
       event_type: eventType,
       external_event_id: externalEventId,
       signature_verified: true,
-      raw_payload: payload,
+      raw_payload: sanitizePatreonWebhookPayload(payload),
     })
 
     if (insertError && insertError.code !== '23505') {
@@ -93,6 +93,17 @@ export default async (req: Request) => {
       if (racedEvent.processed_at) {
         return json({ ok: true, duplicate: true, message: 'Event already processed.' })
       }
+    }
+  }
+
+  // Retry deliveries must not preserve an older unredacted raw payload.
+  if (existingEvent && !existingEvent.processed_at) {
+    const { error: sanitizeError } = await db
+      .from('webhook_events')
+      .update({ raw_payload: sanitizePatreonWebhookPayload(payload) })
+      .eq('id', existingEvent.id)
+    if (sanitizeError) {
+      return json({ ok: false, error: 'payload_sanitization_persist_failed' }, 500)
     }
   }
 
