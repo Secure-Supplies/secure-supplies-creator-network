@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { json, isDemoMode, env } from '../lib/env'
 import { verifyPatreonSignature, hashEmail } from '../lib/patreon'
 import { createPatreonEventId, resolvePatreonOfferId } from '../lib/patreon-webhook'
@@ -43,7 +42,6 @@ export default async (req: Request) => {
   const externalEventId = createPatreonEventId(eventType, rawBody)
   const db = serviceClient()
 
-  // Replays of a completed event are acknowledged. An earlier failed event is retried.
   const { data: existingEvent, error: lookupError } = await db
     .from('webhook_events')
     .select('id, processed_at')
@@ -69,7 +67,6 @@ export default async (req: Request) => {
       return json({ ok: false, error: 'persist_failed' }, 500)
     }
 
-    // A concurrent delivery may have inserted the row after the first lookup.
     if (insertError?.code === '23505') {
       const { data: racedEvent, error: racedLookupError } = await db
         .from('webhook_events')
