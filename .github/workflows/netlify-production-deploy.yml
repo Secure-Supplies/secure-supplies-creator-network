@@ -32,7 +32,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22.13.0
           cache: npm
 
       - name: Verify Netlify deploy credential is configured
@@ -55,7 +55,7 @@ jobs:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: "489a405f-8c05-4487-aa5b-fd2346355486"
         run: |
-          npx --yes netlify-cli deploy \
+          npx --yes netlify-cli@27.23.0 deploy \
             --prod \
             --dir=dist \
             --functions=netlify/functions \
