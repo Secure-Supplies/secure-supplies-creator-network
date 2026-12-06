@@ -2,7 +2,7 @@ name: Creator Network stacked PR CI
 
 on:
   pull_request:
-    branches: [feature/patreon-stripe-repairs]
+    branches: [feature/patreon-stripe-repairs, feature/stripe-price-registry]
 
 permissions:
   contents: read
