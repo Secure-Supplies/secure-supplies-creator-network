@@ -123,7 +123,7 @@ describe('telegram connector', () => {
   it('never leaks the bot token in error messages', async () => {
     const m = mockFetch({ sendMessage: () => [401, { ok: false, description: 'Unauthorized' }] })
     const c = telegramConnector({ botToken: '123456:TEST_TOKEN_SENTINEL', chatId: '@ch', fetchImpl: m.fn })
-    await expect(c.publish('x')).rejects.toThrow('telegram_sendMessage_failed: Unauthorized')
+    await expect(c.publish('x')).rejects.toThrow('telegram_sendMessage_failed_401:Unauthorized')
     let msg = ''
     try {
       await c.publish('x')
