@@ -142,11 +142,11 @@ export async function routeTelegramUpdate(
     case "/status":
       return reply([
         "SSG TELEGRAM CONTROL STATUS",
-        `Bot token configured: ${Boolean(env.TELEGRAM_BOT_TOKEN) ? "yes" : "no"}`,
-        `Webhook secret configured: ${Boolean(env.TELEGRAM_WEBHOOK_SECRET) ? "yes" : "no"}`,
-        `Admin chat allowlist configured: ${Boolean(env.ALLOWED_ADMIN_CHAT_IDS) ? "yes" : "no"}`,
-        `Admin user allowlist configured: ${Boolean(env.ALLOWED_ADMIN_USER_IDS) ? "yes" : "no"}`,
-        `GitHub intake configured: ${Boolean(env.SSG_GITHUB_TOKEN) ? "yes" : "no"}`,
+        `Bot token configured: ${env.TELEGRAM_BOT_TOKEN ? "yes" : "no"}`,
+        `Webhook secret configured: ${env.TELEGRAM_WEBHOOK_SECRET ? "yes" : "no"}`,
+        `Admin chat allowlist configured: ${env.ALLOWED_ADMIN_CHAT_IDS ? "yes" : "no"}`,
+        `Admin user allowlist configured: ${env.ALLOWED_ADMIN_USER_IDS ? "yes" : "no"}`,
+        `GitHub intake configured: ${env.SSG_GITHUB_TOKEN ? "yes" : "no"}`,
         `Command processing enabled: ${env.TELEGRAM_COMMANDS_ENABLED === "true" ? "yes" : "no"}`,
       ].join("\n"));
     case "/bots":
@@ -179,7 +179,6 @@ export async function routeTelegramUpdate(
         return reply("BOT CONTROL DISABLED. This command is not connected to a registered worker-control adapter. No bot state was changed.");
       }
       return reply("Unknown command. Use /help.");
-
   }
 
   async function submitProposal(kind: "job" | "collaboration" | "affiliate", raw: string): Promise<RoutedReply> {
