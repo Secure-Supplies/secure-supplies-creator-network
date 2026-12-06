@@ -5,6 +5,7 @@
 - Main website: https://securesupplies.us/
 - Patreon: https://www.patreon.com/c/securesupplies
 - Operating charter: ../docs/OPERATING_CHARTER.md
+- Security and release audit (6 Dec 2026): ../docs/SECURITY_AUDIT_2026-12-06.md
 - Creator programme payment and terms documentation: ../docs/AGENT-PAYMENTS.md (read current approved version before describing rates or eligibility)
 - Deployment and production gates: ../docs/DEPLOY_NETLIFY.md (verify exact file/path in the current branch before following)
 
