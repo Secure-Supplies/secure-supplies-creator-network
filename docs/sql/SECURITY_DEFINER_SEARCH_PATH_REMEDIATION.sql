@@ -23,6 +23,12 @@ ALTER FUNCTION public.ge_is_tenant_member(uuid)
 ALTER FUNCTION public.ge_my_tenant_ids()
   SET search_path = pg_catalog, public, auth, pg_temp;
 
+ALTER FUNCTION public.set_updated_at()
+  SET search_path = pg_catalog, public, pg_temp;
+
+ALTER FUNCTION public.enforce_single_level_override()
+  SET search_path = pg_catalog, public, pg_temp;
+
 -- Post-apply verification (run as a privileged audit role):
 -- SELECT p.proname, p.proconfig
 -- FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
