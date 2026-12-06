@@ -29,7 +29,7 @@ Clicks, views, followers, coupon uses and pending orders are not collected reven
 - Use integer minor currency units; never floating-point money.
 - Webhook handlers must verify provider signatures, enforce idempotency and record safe audit metadata.
 - Refunds and chargebacks reverse or adjust commission according to approved rules; never pay on uncollected or reversed revenue.
-- Payout batches/items remain locked until explicit manual finance approval. No autonomous transfers, refunds or commission releases.
+- Payout batches/items remain locked until explicit manual finance approval by a finance-authorized operator. Production release must add independent maker/checker approval (preparer and approver must be different human identities), an auditable approval record and a tested rollback/reconciliation procedure. No autonomous transfers, refunds or commission releases.
 - Never expose credentials, private customer information, bank details, payment account identifiers or raw webhook payloads in public logs/issues.
 
 ## Repository workflow
