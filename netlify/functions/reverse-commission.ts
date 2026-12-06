@@ -1,3 +1,4 @@
+import { requireRole, FINANCE_ROLES } from '../lib/staffAuth'
 import { z } from 'zod'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
@@ -16,6 +17,8 @@ const bodySchema = z.object({
  * Creates a negative reversal entry; negative balances carry forward.
  */
 export default async (req: Request) => {
+  const staff = await requireRole(req, FINANCE_ROLES)
+    if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Commission reversal')
 
@@ -68,6 +71,8 @@ export default async (req: Request) => {
 
   await db.from('commission_entries').update({ status: 'reversed' }).eq('id', entry.id)
   await auditLog({
+    actorId: staff.id,
+    actorRole: staff.role,
     action: 'reverse_commission',
     entityTable: 'commission_entries',
     entityId: created.id,

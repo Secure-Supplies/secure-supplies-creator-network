@@ -11,3 +11,6 @@ Download rendered video → copy caption → copy disclosure → copy affiliate 
 
 ## Media rendering
 `render-media` adapts to Creatomate or Shotstack via `MEDIA_RENDER_PROVIDER`. Without keys it returns an explicit "not configured" mock — it never fakes a successful render. Optional lazy-loaded browser FFmpeg for short clips is an enhancement point; the app must never depend on FFmpeg loading successfully.
+
+## Direct connectors + unified inbox (Bluesky, Telegram)
+For platforms with free official APIs, `publish-direct`, `social-inbox-sync` and `social-inbox-reply` publish without Ayrshare and pull replies into one inbox. A human must approve every outbound post or reply. See SOCIAL_INBOX.md.

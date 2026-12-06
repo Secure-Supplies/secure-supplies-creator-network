@@ -8,12 +8,15 @@
 [functions]
   node_bundler = "esbuild"
 
-# Scheduled functions (require a Git-connected or CLI deployment; not available on Netlify Drop)
+# Scheduled functions require a Git-connected or CLI deployment.
 [functions."scheduled-member-sync"]
   schedule = "@daily"
 
 [functions."scheduled-commission-finalize"]
   schedule = "@daily"
+
+[functions."scheduled-social-auto-reply"]
+  schedule = "*/5 * * * *"
 
 # SPA fallback — all client routes served by index.html
 [[redirects]]

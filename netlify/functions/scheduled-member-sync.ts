@@ -2,7 +2,7 @@
  * scheduled-member-sync — daily Patreon member reconciliation.
  * Schedule configured in netlify.toml (`@daily`).
  */
-import syncMembers from './patreon-sync-members'
+import { run as syncMembers } from './patreon-sync-members'
 
 export default async () => {
   const res = await syncMembers()

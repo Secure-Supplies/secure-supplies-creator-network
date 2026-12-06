@@ -1,3 +1,4 @@
+import { requireRole, FINANCE_ROLES } from '../lib/staffAuth'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
 
@@ -6,8 +7,21 @@ import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
  *   estimated → attributed → pending_payment → held → approved → payable
  * Hold periods: 30–45 days standard web, up to 90 days for iOS-related
  * transactions. Runs daily via scheduled-commission-finalize.
+ *
+ * Auth note: the HTTP default export is finance-gated (requireRole,
+ * FINANCE_ROLES). The scheduler calls the exported run() directly —
+ * scheduled-commission-finalize (Netlify cron) has no staff token, so the
+ * cron path bypasses HTTP auth by construction, never by a body-supplied
+ * identity. The audit entry is recorded as actor 'system'.
  */
-export default async () => {
+export default async (req: Request) => {
+  const staff = await requireRole(req, FINANCE_ROLES)
+  if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
+  return run()
+}
+
+/** Called directly by the scheduler; not reachable over HTTP on its own. */
+export const run = async () => {
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Commission finalization')
   const db = serviceClient()
   const now = new Date().toISOString()

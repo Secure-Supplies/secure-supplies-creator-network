@@ -1,3 +1,4 @@
+import { requireRole, FINANCE_ROLES } from '../lib/staffAuth'
 import { z } from 'zod'
 import { isDemoMode, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
@@ -6,7 +7,6 @@ const MINIMUM_PAYOUT_MINOR = 5000 // $50 minimum
 
 const bodySchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
-  createdBy: z.string().uuid(),
   batchReference: z.string().min(4).max(64),
 })
 
@@ -18,12 +18,15 @@ const bodySchema = z.object({
  * or via a future payout-provider integration.
  */
 export default async (req: Request) => {
+  const staff = await requireRole(req, FINANCE_ROLES)
+    if (!staff) return json({ ok: false, error: 'unauthorised' }, 401)
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405)
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Payout batch creation')
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ ok: false, error: 'validation_failed' }, 400)
   const b = parsed.data
+
   const db = serviceClient()
 
   // Payable retail commissions (positive) + reversals (negative) per creator.
@@ -55,7 +58,7 @@ export default async (req: Request) => {
       batch_reference: b.batchReference,
       currency: b.currency,
       status: 'draft',
-      created_by: b.createdBy,
+      created_by: staff.id,
     })
     .select('id')
     .single()
@@ -105,7 +108,8 @@ export default async (req: Request) => {
   }
   await db.from('payout_batches').update({ total_amount_minor: total }).eq('id', batch.id)
   await auditLog({
-    actorId: b.createdBy,
+    actorId: staff.id,
+    actorRole: staff.role,
     action: 'create_payout_batch',
     entityTable: 'payout_batches',
     entityId: batch.id,
