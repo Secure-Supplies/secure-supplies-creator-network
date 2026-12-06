@@ -8,9 +8,9 @@
 
 Use **BTCSEC Points** as the member-facing name for an off-chain rewards points unit during the initial rollout. Points have no monetary value, are not cryptocurrency, and are not represented as an ERC-20 balance.
 
-Keep the existing/historical **BTCSEC on-chain token** as a separate instrument. Historical project records refer to an ERC-20 BTCSEC asset and a liquidity pool; those records must be independently re-verified on the relevant chain before any public token statement, integration, or transaction. This document does not verify current contract state or authorize wallet connection.
+Keep any future **BTCSEC on-chain token** as a separate instrument. Prior project notes describe an ERC-20 BTCSEC token as planned, not publicly launched. This review has not verified a deployed contract address, chain, supply, liquidity pool, or current on-chain status. Do not claim that a live token or pool exists until the owner supplies the exact contract/network and it is independently verified on a block explorer.
 
-There is no automatic or promised conversion between BTCSEC Points and BTCSEC tokens, ETH, BTC, USD, or any other asset. Any future exchange, conversion, redemption, transfer, sale, or token distribution requires a separate written approval and legal, tax, jurisdictional, security, custody, and technical review.
+There is no automatic or promised conversion between BTCSEC Points and any future BTCSEC token, ETH, BTC, USD, or any other asset. Any future exchange, conversion, redemption, transfer, sale, or token distribution requires a separate written approval and legal, tax, jurisdictional, security, custody, and technical review.
 
 ## Separate ledgers
 
@@ -21,7 +21,7 @@ Do not combine these balances or reuse their identifiers:
 | SSG XP | Non-spendable engagement/experience score | No transfer, sale, cash redemption, or financial value |
 | BTCSEC Points | Off-chain rewards points | No monetary value; no wallet; no transfer; no cash-out; no crypto exchange |
 | DEF Tokens | Separate DEF-specific operational/rewards unit, if enabled under its own approved terms | Never assume parity with BTCSEC Points or physical DEF |
-| BTCSEC token | Separate on-chain crypto asset | No new issuance, sale, bridge, swap, or points conversion under this policy |
+| BTCSEC token | Possible future on-chain crypto asset | No issuance, sale, bridge, swap, or points conversion under this policy |
 
 A user interface must label each balance and its ledger clearly. Never display BTCSEC Points as a token balance or show a crypto ticker, exchange rate, USD estimate, or wallet address for points.
 
@@ -65,15 +65,16 @@ Do not apply production migrations or enable live earning/redemption until all a
 
 ## Future token integration — separate approval only
 
-A future BTCSEC token integration may be considered independently. It must not be assumed to be a conversion of points. Before any integration, verify the token contract, chain, decimals, ownership/admin controls, supply, liquidity, custody, security audit, sanctions/AML obligations, tax treatment, and applicable legal classification. Require a separately approved conversion ratio and explicit member consent if conversion is ever offered.
+A future BTCSEC token integration may be considered independently. Before any integration, verify the token contract, chain, decimals, ownership/admin controls, supply, liquidity, custody, security audit, sanctions/AML obligations, tax treatment, and applicable legal classification. Require a separately approved conversion ratio and explicit member consent if conversion is ever offered.
 
 Until then, keep blockchain wallet connection, token transfers, swaps, liquidity operations, and ETH/BTC conversion disabled.
 
 ## Acceptance criteria
 
 - The product uses the label **BTCSEC Points** for off-chain points only.
-- SSG XP, BTCSEC Points, DEF Tokens, and BTCSEC on-chain tokens remain distinct.
+- SSG XP, BTCSEC Points, DEF Tokens, and any future BTCSEC on-chain token remain distinct.
 - Points have no displayed or implied monetary value.
 - No automatic conversion or redemption into crypto or cash exists.
+- No unverified contract or liquidity pool is represented as live.
 - No production database or payment configuration is changed by this documentation PR.
 - Tests cover duplicate events, refund/dispute reversal caps, and member isolation before release.
