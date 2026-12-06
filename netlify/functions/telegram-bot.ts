@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { telegramConnector } from "../lib/social/telegram";
 import { routeTelegramUpdate } from "../lib/telegram-bot/router";
 
 function json(body: Record<string, unknown>, status = 200): Response {
@@ -39,12 +40,8 @@ export default async function handler(req: Request): Promise<Response> {
     const routed = await routeTelegramUpdate(update, process.env);
     if (!routed) return json({ ok: true, ignored: true });
 
-    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: routed.chatId, text: routed.text, disable_web_page_preview: true }),
-    });
-    if (!response.ok) return json({ ok: false, error: "telegram_delivery_failed" }, 502);
+    const connector = telegramConnector({ botToken: token, chatId: routed.chatId });
+    await connector.publish(routed.text);
     return json({ ok: true, replied: true });
   } catch {
     return json({ ok: false, error: "telegram_handler_failed" }, 500);
