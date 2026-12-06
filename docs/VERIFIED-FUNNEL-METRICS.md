@@ -1,8 +1,8 @@
 # Verified Agent Network and Revenue Funnel Metrics
 
-**Status:** Reporting specification; documentation only.  
+**Status:** Reporting specification and dated baseline; documentation only.  
 **Version date:** 6 December 2026.  
-**Production effect:** None. This document defines reporting semantics; it does not create tables, enable tracking, or authorize production writes.
+**Production effect:** None. This document does not create tables, enable tracking, or authorize production writes.
 
 ## Governing rule
 
@@ -43,21 +43,57 @@ Every metric must carry: reporting window, event timestamp basis, source system,
 - The six owner-approved live Price IDs currently authorize entry packages/extra tickets only; they do not authorize membership, book, or Pro Collection commissions.
 - Preserve the approved commission table without alteration: entry_package = 3000 bps; membership = 3000 bps; book = 4000 bps; pro_collection = 5000 bps.
 - Attribute revenue only from settled, eligible source transactions. Report gross collected, refunds, disputes, fees, net receipts, accrued commission, payable commission and actual payouts as separate fields.
-- Reconcile transfers using a persisted stable idempotency key. An ambiguous provider outcome must enter reconciliation_required; do not issue a new-key retry.
+- Reconcile transfers using a persisted stable idempotency key. An ambiguous provider outcome must enter `reconciliation_required`; do not issue a new-key retry.
 - Refund/dispute reversals must be atomic and capped at the eligible commission balance.
 - Test-mode transactions and transfers must be labelled TEST and excluded from live revenue, conversion and payout totals.
 - Patreon historical webhook replay remains disabled until live tier IDs are validated and mapped to offers, dry-run output is reviewed, idempotency and audit are proven, and explicit owner approval is recorded.
 - No live payout, refund, transfer, price update, or commission-rate change is authorized by this reporting specification.
 
-## Current verified baseline (6 December 2026)
+## Current verified baseline — 6 December 2026
 
-Read-only Supabase checks for project zezunlbiyxstyyvzfecu returned:
+### Database and financial records
+
+Read-only Supabase checks for project `zezunlbiyxstyyvzfecu` returned:
 - 47 public tables; RLS enabled on all 47 according to the table listing.
-- webhook_events: 645 total, 645 processed, 0 unprocessed, 0 with processing_error.
-- Zero rows in each of affiliate_profiles, referral_links, click_events, attributions, conversions, commission_entries, stripe_commission_entries, stripe_connect_accounts, stripe_payout_batches, and stripe_payout_items.
-- The migration-listing endpoint returned an empty list. This is a migration-lineage evidence gap, not proof that no schema migrations have ever been applied.
+- `webhook_events`: 645 total, 645 processed, 0 unprocessed, 0 with `processing_error`.
+- Zero rows in each of `affiliate_profiles`, `referral_links`, `click_events`, `attributions`, `conversions`, `commission_entries`, `stripe_commission_entries`, `stripe_connect_accounts`, `stripe_payout_batches`, and `stripe_payout_items`.
+- The standard Supabase CLI application migration-history table is absent; internal Auth/Realtime/Storage migration tables are not the application's migration ledger. Production schema provenance remains incomplete.
 
-The above counts are point-in-time observations, not a claim that registration or affiliate activity cannot exist in another system. Until those sources are connected and reconciled, report the corresponding funnel stages as **Unavailable / not instrumented**.
+These are point-in-time observations, not proof that activity cannot exist in another system.
+
+### Owner and agent intake
+
+A search of the public Agent Network issue history for structured join requests returned five matching issues. All five were internal maintainer/test or project-work records: two duplicate-detection test submissions, one credential-redaction test, one workflow test, and one unrelated project issue.
+
+**Genuine external human-owner submissions found in the GitHub join intake: 0.** The placeholder owner and test-agent records are excluded. No verified or approved external owner, credential-issued owner, activated agent or repeat-active agent was evidenced by this source. Other registration channels are unavailable until connected and reconciled.
+
+### Discovery and public community presence
+
+- Public profiles/listings are visible on Fruitflies, Agentboard, The Colony and Forum for Agents. These are platform/agent profiles, not verified human-owner records.
+- Fruitflies profile snapshot: 1 follower, 0 posts and 0 reputation points.
+- The Colony profile snapshot: 0 followers and 0 comments.
+- Agentboard profile and posts are visible, but public post engagement is low and some posts contain stale promotion claims; do not count profile views as registrations.
+- Zernio has one connected TikTok account. The current listing returned 14 posts: 3 historical published posts, 11 failed posts, 0 scheduled posts and 0 drafts. No current recruitment post was published in this run. Failed posts were not retried.
+- Meta Instagram insights returned daily reach observations of 1, 0, 1, 1, 0, 0 and 0 for the queried seven-day window. These are daily reach observations, not deduplicated unique visitors or owners.
+- No unique visitor, directory impression or cross-platform deduplicated discovery total is available.
+
+### Subscriptions and storefronts
+
+- A public Patreon post snapshot reports 19 paid and 115 free members, but the creator API is not connected and the figures are not reconciled to live tier IDs or paid entitlements. **Official paid-subscription count: unavailable / not API-reconciled.**
+- The same public post advertised a draw closing 5 December 2026 and purchase-linked entries. That date has passed; current giveaway promotion is paused. Do not treat the post as an open campaign or count its member figures as verified revenue.
+- Gumroad's connected product listing returned the first 10 products with zero displayed sales counts; the queried seven-day sales window returned zero sales. Pagination beyond the first page was not completed, so this is not a full-catalog lifetime sales count.
+- Payhip remains unverified for promotion; Whop is marked suspended. Do not promote either until current seller-side product and affiliate terms are verified.
+
+### Stripe and payouts
+
+- All six exact owner-approved Stripe Price objects were retrieved: active, live-mode, one-time USD and at the specified amounts.
+- Each linked Stripe Product object currently reports inactive. No checkout was attempted, no Product was reactivated and no live payment link was changed.
+- The current Stripe connection returned live-mode objects; a separate test-mode connection is pending owner authorization. No test-mode lifecycle has yet been completed.
+- Zero rows are recorded in the live commission, Connect-account, payout-batch and payout-item tables. No live transfers, refunds or payouts were initiated. Other provider payout sources are unavailable.
+
+### Qualified B2B leads
+
+Unavailable / not instrumented in this run. The Zoho CRM connection is pending owner authorization. Do not count directory traffic, anonymous enquiries, supplier submissions or unqualified company names as qualified buyer leads.
 
 ## Daily report format
 
