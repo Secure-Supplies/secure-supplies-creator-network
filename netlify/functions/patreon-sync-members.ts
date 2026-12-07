@@ -1,5 +1,5 @@
 import { requireRole, ADMIN_ROLES } from '../lib/staffAuth'
-import { env, isDemoMode, json, demoUnavailable } from '../lib/env'
+import { env, isDemoMode, isFeatureEnabled, json, demoUnavailable } from '../lib/env'
 import {
   createPatreonMemberSnapshotId,
   fetchCampaignMembers,
@@ -21,6 +21,9 @@ export default async (req: Request) => {
 
 /** Called directly by the scheduler; not reachable over HTTP on its own. */
 export const run = async () => {
+  if (!isFeatureEnabled('PATREON_MEMBER_SYNC_ENABLED')) {
+    return json({ ok: true, disabled: true, reason: 'patreon_member_sync_not_enabled' })
+  }
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Patreon member sync')
 
   const accessToken = env('PATREON_CREATOR_ACCESS_TOKEN')
