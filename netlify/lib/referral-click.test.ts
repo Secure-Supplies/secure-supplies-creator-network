@@ -6,9 +6,9 @@ import {
 } from './referral-click'
 
 describe('referral click metadata', () => {
-  it('keeps only allowlisted UTM values and strips referrer paths and query strings', () => {
+  it('keeps allowlisted UTM values and strips referrer paths and query strings', () => {
     const url = new URL(
-      'https://securesupplies.us/.netlify/functions/resolve-referral?partner=ABCD&offer=book&utm_source=github&utm_campaign=agents&email=private@example.com',
+      'https://securesupplies.us/.netlify/functions/track-click?partner=ABCD&offer=book&utm_source=github&utm_campaign=agents&email=private@example.com',
     )
     const headers = new Headers({
       referer: 'https://example.org/path?email=private@example.com',
@@ -18,11 +18,19 @@ describe('referral click metadata', () => {
     const result = buildReferralClickMetadata(url, headers)
 
     expect(result.utm).toEqual({ utm_source: 'github', utm_campaign: 'agents' })
-    expect(result.landingPage).toBe('https://securesupplies.us/.netlify/functions/resolve-referral')
+    expect(result.landingPage).toBe('https://securesupplies.us/.netlify/functions/track-click')
     expect(result.referrerOrigin).toBe('https://example.org')
     expect(result.userAgentClass).toBe('desktop')
     expect(result.isSuspectedBot).toBe(false)
     expect(JSON.stringify(result)).not.toContain('private@example.com')
+  })
+
+  it('rejects email-like and phone-like UTM values', () => {
+    const result = buildReferralClickMetadata(
+      new URL('https://securesupplies.us/ref?utm_source=person%40example.com&utm_campaign=123456789'),
+      new Headers(),
+    )
+    expect(result.utm).toEqual({})
   })
 
   it('classifies social previews and crawlers as suspected bots', () => {
@@ -30,7 +38,6 @@ describe('referral click metadata', () => {
       new URL('https://securesupplies.us/ref'),
       new Headers({ 'user-agent': 'Twitterbot/1.0' }),
     )
-
     expect(result.userAgentClass).toBe('bot')
     expect(result.isSuspectedBot).toBe(true)
   })
@@ -40,7 +47,6 @@ describe('referral click metadata', () => {
       new URL('https://securesupplies.us/ref'),
       new Headers({ 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' }),
     )
-
     expect(result.userAgentClass).toBe('mobile')
     expect(JSON.stringify(result)).not.toContain('iPhone')
   })

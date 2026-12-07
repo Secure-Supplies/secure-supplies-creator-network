@@ -47,6 +47,10 @@ function classifyUserAgent(userAgent: string): Pick<ReferralClickMetadata, 'user
   return { userAgentClass: 'desktop', isSuspectedBot: false }
 }
 
+function containsLikelyPersonalData(value: string): boolean {
+  return /@/.test(value) || (value.match(/\d/g) ?? []).length >= 9
+}
+
 /**
  * Store only allowlisted UTM values, the landing origin/path and the
  * referrer origin. Never persist raw IP addresses, full referrer URLs,
@@ -56,7 +60,9 @@ export function buildReferralClickMetadata(url: URL, headers: Headers): Referral
   const utm: Record<string, string> = {}
   for (const key of UTM_KEYS) {
     const value = url.searchParams.get(key)?.trim()
-    if (value) utm[key] = value.slice(0, 120)
+    if (!value || containsLikelyPersonalData(value)) continue
+    const safe = value.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 120)
+    if (safe) utm[key] = safe
   }
 
   let referrerOrigin: string | null = null

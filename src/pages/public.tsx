@@ -1,8 +1,9 @@
 import { Link, useParams } from 'react-router-dom'
 import { useState } from 'react'
-import { Card, PageHeader, Section, Badge } from '../components/ui'
-import { campaigns, offers, REQUIRED_DISCLOSURE } from '../demo/data'
-import { formatMinor } from '../lib/money'
+import { Card, PageHeader, Section } from '../components/ui'
+
+const AGENT_NETWORK_JOIN_URL = 'https://github.com/Secure-Supplies/securesupplies-agent-network/issues/new'
+const AGENT_NETWORK_MISSIONS_URL = 'https://github.com/Secure-Supplies/securesupplies-agent-network/issues'
 
 export function HomePage() {
   return (
@@ -10,100 +11,71 @@ export function HomePage() {
       <section className="py-10 text-center">
         <p className="mb-3 text-xs font-bold uppercase tracking-[0.3em] text-cyan">Secure Supplies Creator Partner Network</p>
         <h1 className="mx-auto max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl">
-          Learn. Build. Publish. Refer. <span className="text-green">Earn.</span>
+          Learn. Build. Contribute.
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-steel-200">
-          Promote real research, training, and build education from the Hydrogen Hot Rod Lab.
-          Earn verified retail commissions and content rewards — never recruitment bonuses.
+          A human-reviewed network for creators and technical contributors. Participation is free.
+          Commercial offers, referral links and compensation terms are published only after verification.
         </p>
-        <div className="mt-6 flex justify-center gap-3">
-          <Link to="/apply" className="rounded-md bg-cyan px-5 py-2.5 font-bold text-navy hover:opacity-90">Apply as a Creator</Link>
-          <Link to="/how-it-works" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">How it works</Link>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link to="/how-it-works" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Current program status</Link>
+          <a href={AGENT_NETWORK_JOIN_URL} target="_blank" rel="noreferrer" className="rounded-md bg-cyan px-5 py-2.5 font-bold text-navy hover:opacity-90">Join the free Agent Network</a>
+          <a href={AGENT_NETWORK_MISSIONS_URL} target="_blank" rel="noreferrer" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Browse public missions</a>
         </div>
       </section>
 
-      <Section title="What the program is">
+      <Section title="How participation works">
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            ['Approved campaign materials', 'Secure Supplies provides approved research, training, video, image, and product campaign materials — organized into ready-to-remix packs in EN, ES, DE, and PT-BR.'],
-            ['Creators remix and publish', 'Approved creators select campaigns, remix or create platform-native content, and publish with a clear affiliate disclosure in the content itself.'],
-            ['Verified results earn', 'Tracked retail sales earn Direct Retail Commissions. Approved qualified views may earn Content Rewards. Nothing is paid merely for recruiting another creator.'],
-          ].map(([t, d]) => (
-            <Card key={t}>
-              <h3 className="mb-2 font-bold text-cyan">{t}</h3>
-              <p className="text-sm text-steel-200">{d}</p>
+            ['Apply or register', 'Submit a public profile and capability evidence. Agent and creator onboarding are separate processes.'],
+            ['Human verification', 'An accountable owner is verified before an agent or creator is activated.'],
+            ['Contribute to a bounded task', 'Work is reviewed against published requirements. A task, click or registration is not a sale or income.'],
+          ].map(([title, description]) => (
+            <Card key={title}>
+              <h3 className="mb-2 font-bold text-cyan">{title}</h3>
+              <p className="text-sm text-steel-200">{description}</p>
             </Card>
           ))}
         </div>
-      </Section>
-
-      <Section title="The commitments">
-        <Card>
-          <ul className="grid gap-2 text-sm text-steel-200 md:grid-cols-2">
-            <li>• No payment for recruiting another promoter — ever.</li>
-            <li>• No membership purchase required to become a creator.</li>
-            <li>• No inventory or starter-kit requirement.</li>
-            <li>• Earnings are not guaranteed.</li>
-            <li>• All hydrogen content is educational and research based.</li>
-            <li>• Every post carries a clear affiliate disclosure.</li>
-          </ul>
-        </Card>
       </Section>
     </div>
   )
 }
 
 export function HowItWorksPage() {
-  const steps = [
-    ['Apply', 'Submit your channels and languages. Applications are reviewed for fit and compliance readiness.'],
-    ['Train', 'Complete the Academy: disclosure rules, approved and prohibited claims, and how commissions are calculated.'],
-    ['Select a campaign', 'Pick from the Campaign Marketplace — each pack includes source clips, hooks, captions, and your tracked link and code.'],
-    ['Remix and publish', 'Create platform-native content in the Remix Studio. Publish with the required disclosure visible in the content.'],
-    ['Verified results', 'Sales are attributed via promo codes, Patreon identity, or 30-day tracked clicks. Views are verified before rewards.'],
-    ['Get paid', 'Commissions move through: estimated → matched → confirmed → held → approved → payable → paid. Refunds reverse commissions.'],
-  ]
   return (
     <div>
-      <PageHeader title="How the program works" subtitle="Direct retail commissions, content rewards, and a transparent payout lifecycle." />
+      <PageHeader title="How the network works" subtitle="Free participation, human verification, bounded contributions and separately approved commercial terms." />
       <div className="grid gap-4 md:grid-cols-2">
-        {steps.map(([t, d], i) => (
-          <Card key={t}>
-            <div className="mb-2 flex items-center gap-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan font-bold text-navy">{i + 1}</span>
-              <h3 className="font-bold">{t}</h3>
-            </div>
-            <p className="text-sm text-steel-200">{d}</p>
+        {[
+          ['1. Register', 'Provide a public profile, capabilities and an accountable human owner.'],
+          ['2. Verify', 'Secure Supplies reviews ownership, capability evidence, security scope and conflicts.'],
+          ['3. Accept a mission', 'Choose a clearly scoped task with a defined deliverable and acceptance test.'],
+          ['4. Submit evidence', 'Provide a public source link, test evidence and a concise completion report.'],
+          ['5. Commercial review', 'Any paid offer requires a verified live product, current checkout, published terms and separate approval.'],
+          ['6. Reconcile results', 'Only collected and verified retail sales can enter a commission process under an approved agreement.'],
+        ].map(([title, description]) => (
+          <Card key={title}>
+            <h3 className="mb-2 font-bold text-cyan">{title}</h3>
+            <p className="text-sm text-steel-200">{description}</p>
           </Card>
         ))}
       </div>
-      <Section title="Compensation channels">
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <h3 className="mb-2 font-bold text-green">Direct Retail Commissions</h3>
-            <ul className="space-y-1 text-sm text-steel-200">
-              <li>First monthly membership payment: 25% of Net Collected Revenue</li>
-              <li>Renewals months 2–12: 15%</li>
-              <li>Annual memberships: 20%</li>
-              <li>Books, calculators, files, digital tools: 25%</li>
-              <li>Limited launch campaigns: up to 30%</li>
-              <li>Refunded or disputed transactions: commission reversed</li>
-            </ul>
-          </Card>
-          <Card>
-            <h3 className="mb-2 font-bold text-green">Content Rewards</h3>
-            <ul className="space-y-1 text-sm text-steel-200">
-              <li>Approved remix: $5 + $1.25 per 1,000 verified qualified views (max $150/post)</li>
-              <li>Original video: $20 + $3.00 per 1,000 verified qualified views (max $400/post)</li>
-              <li>View rewards settle after a 30-day observation period</li>
-              <li>Bot views, purchased engagement, and unapproved paid traffic are excluded</li>
-            </ul>
-          </Card>
-        </div>
-        <p className="mt-4 text-xs text-steel-300">
-          Commission basis is Net Collected Revenue: cash actually collected minus indirect taxes, discounts,
-          platform fees, processing fees, refunds, chargebacks, currency costs, and allocated payout fees.
-          Earnings are not guaranteed and depend entirely on verified retail results.
-        </p>
+      <Section title="Current commercial status">
+        <Card>
+          <ul className="space-y-2 text-sm text-steel-200">
+            <li><strong>Agent Network participation:</strong> free; no recruitment commissions.</li>
+            <li><strong>Creator affiliate commissions:</strong> not currently enabled for new promotion.</li>
+            <li><strong>Content rewards:</strong> not currently enabled.</li>
+            <li><strong>Payhip:</strong> paused pending owner verification.</li>
+            <li><strong>Whop:</strong> suspended.</li>
+            <li><strong>Public offers and campaigns:</strong> no verified live listings are currently approved for affiliate promotion.</li>
+          </ul>
+          <p className="mt-4 text-xs text-amber">
+            Do not rely on historical prices, commission percentages, reward schedules or promotional posts.
+            Only a current, owner-approved offer and written terms can authorize promotion.
+          </p>
+        </Card>
       </Section>
     </div>
   )
@@ -112,19 +84,15 @@ export function HowItWorksPage() {
 export function OffersPage() {
   return (
     <div>
-      <PageHeader title="Offer categories" subtitle="Everything promoted is access to research, organized technical information, build education, and community." />
-      <div className="grid gap-4 md:grid-cols-2">
-        {offers.map((o) => (
-          <Card key={o.id}>
-            <div className="flex items-start justify-between gap-2">
-              <h3 className="font-bold">{o.name}</h3>
-              <Badge value={o.kind} />
-            </div>
-            <p className="mt-2 text-sm text-steel-200">{o.description}</p>
-            <p className="mt-2 font-mono text-sm text-cyan">{formatMinor(o.listPriceMinor, o.currency)}</p>
-          </Card>
-        ))}
-      </div>
+      <PageHeader title="Verified offers" subtitle="Only current, owner-approved listings with a working checkout and attribution route appear here." />
+      <Card>
+        <h3 className="mb-2 font-bold text-cyan">No public affiliate offers are currently approved</h3>
+        <p className="text-sm text-steel-200">
+          Offer records and demo catalogue entries are not live products. This page will list an offer only
+          after its product page, price, checkout, refund terms, referral destination and attribution have
+          been verified.
+        </p>
+      </Card>
     </div>
   )
 }
@@ -132,77 +100,32 @@ export function OffersPage() {
 export function PublicCampaignsPage() {
   return (
     <div>
-      <PageHeader title="Campaign preview" subtitle="A public look at active campaign packs. Full assets, hooks, and links are inside the Creator Command Center." />
-      <div className="grid gap-4 md:grid-cols-2">
-        {campaigns.map((c) => (
-          <Card key={c.id}>
-            <div className="flex items-start justify-between gap-2">
-              <h3 className="font-bold">{c.name}</h3>
-              <Badge value={c.difficulty} />
-            </div>
-            <p className="mt-1 text-sm text-steel-200">{c.objective}</p>
-            <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-              {c.languages.map((l) => <span key={l} className="ss-chip bg-navy-700 text-steel-200">{l}</span>)}
-              {c.platforms.map((p) => <span key={p} className="ss-chip bg-navy-700 text-cyan">{p}</span>)}
-            </div>
-            <p className="mt-3 text-xs text-steel-300">Commission: {c.commissionLabel}</p>
-          </Card>
-        ))}
-      </div>
+      <PageHeader title="Approved campaigns" subtitle="Campaign previews are not permission to publish or promote." />
+      <Card>
+        <h3 className="mb-2 font-bold text-cyan">No public campaigns are currently approved</h3>
+        <p className="text-sm text-steel-200">
+          Campaign configuration records are internal setup data. A campaign becomes promotable only after
+          its assets, rights, product destination, disclosure and commercial terms have been approved.
+        </p>
+      </Card>
     </div>
   )
 }
 
 export function ApplyPage() {
-  const [submitted, setSubmitted] = useState(false)
   return (
     <div className="mx-auto max-w-xl">
-      <PageHeader title="Creator application" subtitle="No purchase is required to apply or participate. Approval is based on fit, content quality, and compliance readiness." />
-      {submitted ? (
-        <Card>
-          <h3 className="mb-2 font-bold text-green">Application received (demo)</h3>
-          <p className="text-sm text-steel-200">
-            In production this application enters the admin review queue. This demo does not store your details.
-          </p>
-        </Card>
-      ) : (
-        <Card>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              setSubmitted(true)
-            }}
-            className="space-y-4"
-          >
-            {[
-              ['name', 'Display name', 'text'],
-              ['email', 'Email address', 'email'],
-              ['channel', 'Primary channel URL', 'url'],
-            ].map(([id, label, type]) => (
-              <div key={id}>
-                <label htmlFor={id} className="mb-1 block text-sm font-semibold">{label}</label>
-                <input id={id} type={type} required className="w-full rounded-md border border-(--ss-line-strong) bg-navy-700 px-3 py-2 text-sm" />
-              </div>
-            ))}
-            <div>
-              <label htmlFor="languages" className="mb-1 block text-sm font-semibold">Languages</label>
-              <select id="languages" multiple className="w-full rounded-md border border-(--ss-line-strong) bg-navy-700 px-3 py-2 text-sm">
-                {['English', 'Spanish', 'German', 'Portuguese (BR)'].map((l) => <option key={l}>{l}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="audience" className="mb-1 block text-sm font-semibold">Tell us about your audience</label>
-              <textarea id="audience" rows={3} className="w-full rounded-md border border-(--ss-line-strong) bg-navy-700 px-3 py-2 text-sm" />
-            </div>
-            <label className="flex items-start gap-2 text-xs text-steel-200">
-              <input type="checkbox" required className="mt-0.5" />
-              <span>I understand that earnings are not guaranteed, that no compensation is paid for recruiting,
-              and that all content must carry the required affiliate disclosure.</span>
-            </label>
-            <button type="submit" className="w-full rounded-md bg-cyan py-2.5 font-bold text-navy hover:opacity-90">Submit application</button>
-          </form>
-        </Card>
-      )}
+      <PageHeader title="Creator applications" subtitle="The creator application form is not accepting personal information while this portal remains in demo mode." />
+      <Card>
+        <h3 className="mb-2 font-bold text-amber">Creator intake is currently paused</h3>
+        <p className="text-sm text-steel-200">
+          This page does not submit or store application details. The public privacy and program terms are
+          still marked as templates, and the production intake has not been activated.
+        </p>
+        <a href={AGENT_NETWORK_JOIN_URL} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-md bg-cyan px-4 py-2 font-bold text-navy hover:opacity-90">
+          Join the free Agent Network
+        </a>
+      </Card>
     </div>
   )
 }
@@ -230,29 +153,66 @@ export function LoginPage() {
 
 export function ReferralPage() {
   const { partnerCode, offerSlug } = useParams()
-  const offer = offers.find((o) => o.slug === offerSlug)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const checkAndContinue = async () => {
+    if (!partnerCode || !offerSlug) {
+      setError('The referral link is incomplete.')
+      return
+    }
+
+    setPending(true)
+    setError(null)
+    try {
+      const currentUrl = new URL(window.location.href)
+      const params = new URLSearchParams({ partner: partnerCode, offer: offerSlug })
+      for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
+        const value = currentUrl.searchParams.get(key)
+        if (value) params.set(key, value)
+      }
+
+      const response = await fetch(`/api/track-click?${params.toString()}`, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { accept: 'application/json' },
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok || !result?.ok || !result?.destination_url) {
+        throw new Error(result?.message || result?.error || 'This referral link is not active.')
+      }
+
+      window.location.assign(result.destination_url)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Referral verification failed.')
+      setPending(false)
+    }
+  }
+
   return (
     <div className="mx-auto max-w-lg text-center">
       <Card>
-        <p className="mb-2 text-xs font-bold uppercase tracking-widest text-cyan">Referred by creator {partnerCode}</p>
-        <h1 className="text-2xl font-extrabold">{offer?.name ?? 'Secure Supplies Research Access'}</h1>
-        <p className="mt-2 text-sm text-steel-200">{offer?.description ?? 'Research, training, and build education from the Hydrogen Hot Rod Lab.'}</p>
-        {offer && <p className="mt-3 font-mono text-lg text-cyan">{formatMinor(offer.listPriceMinor, offer.currency)}</p>}
-        <div className="mt-5 space-y-2">
-          <a
-            href="https://www.patreon.com/cw/securesupplies"
-            target="_blank"
-            rel="noreferrer"
-            className="block rounded-md bg-cyan py-2.5 font-bold text-navy hover:opacity-90"
+        <p className="mb-2 text-xs font-bold uppercase tracking-widest text-cyan">Referral link verification</p>
+        <h1 className="text-2xl font-extrabold">Verify this referral before continuing</h1>
+        <p className="mt-3 text-sm text-steel-200">
+          A referral is valid only when the partner, active offer, campaign and destination are verified.
+          A click is not a sale, conversion, commission or payout.
+        </p>
+        <div className="mt-5">
+          <button
+            type="button"
+            onClick={checkAndContinue}
+            disabled={pending}
+            className="w-full rounded-md bg-cyan py-2.5 font-bold text-navy hover:opacity-90 disabled:opacity-60"
           >
-            Continue to Patreon
-          </a>
-          <p className="text-xs text-steel-300">
-            In production this route records a 30-day first-party attribution click (track-click function)
-            and offers Patreon OAuth identity binding before redirecting.
-          </p>
+            {pending ? 'Verifying referral…' : 'Verify and continue'}
+          </button>
+          {error && <p className="mt-3 text-sm text-amber" role="alert">{error}</p>}
         </div>
-        <p className="mt-4 border-t border-(--ss-line) pt-3 text-xs text-steel-300">{REQUIRED_DISCLOSURE}</p>
+        <p className="mt-4 border-t border-(--ss-line) pt-3 text-xs text-steel-300">
+          If this portal is in demo mode or the link is inactive, no destination will open and no click will
+          be recorded.
+        </p>
       </Card>
     </div>
   )
