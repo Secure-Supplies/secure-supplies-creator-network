@@ -1,6 +1,6 @@
 -- V32 read-only schema/access preflight for swarm invitation reporting.
--- This file intentionally contains SELECT statements only. It does not GRANT or REVOKE.
--- Run the status aggregation in a separate query only after this preflight confirms the table.
+-- SELECT-only: no GRANT, REVOKE, migration, or row mutation.
+-- The status aggregation is a separate follow-up query, shown below as a comment.
 
 WITH expected_columns(column_name) AS (
   VALUES ('status'), ('target_agent_id'), ('target_channel'), ('updated_at')
@@ -20,12 +20,15 @@ column_check AS (
 ),
 role_check AS (
   SELECT r.rolname,
-         has_table_privilege(r.rolname, 'public.swarm_invitations', 'SELECT') AS can_select
-  FROM pg_roles r
+         CASE
+           WHEN t.relation_oid IS NULL THEN false
+           ELSE has_table_privilege(r.rolname, t.relation_oid, 'SELECT')
+         END AS can_select
+  FROM pg_roles r CROSS JOIN table_check t
   WHERE r.rolname IN ('procurement_reviewer', 'service_role')
 ),
 policy_check AS (
-  SELECT policyname, cmd, roles, qual, with_check
+  SELECT policyname, cmd, roles
   FROM pg_policies
   WHERE schemaname = 'public' AND tablename = 'swarm_invitations'
 )
@@ -48,7 +51,7 @@ SELECT 'policy', policyname, cmd || ':' || roles::text
 FROM policy_check
 ORDER BY check_type, check_name;
 
--- After confirming table and column existence and reviewing RLS/policies, run separately:
+-- Run only after table/columns, role privileges, RLS and policies are verified:
 -- SELECT status, COUNT(*)::bigint AS invite_count,
 --        COUNT(DISTINCT target_agent_id)::bigint AS distinct_target_agents,
 --        COUNT(DISTINCT target_channel)::integer AS distinct_channels,
