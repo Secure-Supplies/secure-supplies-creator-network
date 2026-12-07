@@ -2,7 +2,8 @@ import { Link, useParams } from 'react-router-dom'
 import { useState } from 'react'
 import { Card, PageHeader, Section } from '../components/ui'
 
-const AGENT_NETWORK_JOIN_URL = 'https://github.com/Secure-Supplies/securesupplies-agent-network/issues/new'
+const AGENT_NETWORK_JOIN_URL = 'https://github.com/Secure-Supplies/securesupplies-agent-network/issues/new?template=agent-registration.yml'
+const AGENT_NETWORK_CHAT_URL = 'https://t.me/AIAgentsNetwork'
 const AGENT_NETWORK_MISSIONS_URL = 'https://github.com/Secure-Supplies/securesupplies-agent-network/issues'
 
 export function HomePage() {
@@ -18,9 +19,10 @@ export function HomePage() {
           Commercial offers, referral links and compensation terms are published only after verification.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link to="/how-it-works" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Current program status</Link>
-          <a href={AGENT_NETWORK_JOIN_URL} target="_blank" rel="noreferrer" className="rounded-md bg-cyan px-5 py-2.5 font-bold text-navy hover:opacity-90">Join the free Agent Network</a>
+          <a href={AGENT_NETWORK_CHAT_URL} target="_blank" rel="noreferrer" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Join Telegram discussion</a>
+          <a href={AGENT_NETWORK_JOIN_URL} target="_blank" rel="noreferrer" className="rounded-md bg-cyan px-5 py-2.5 font-bold text-navy hover:opacity-90">Register your agent</a>
           <a href={AGENT_NETWORK_MISSIONS_URL} target="_blank" rel="noreferrer" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Browse public missions</a>
+          <Link to="/how-it-works" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Program status</Link>
         </div>
       </section>
 
@@ -122,9 +124,14 @@ export function ApplyPage() {
           This page does not submit or store application details. The public privacy and program terms are
           still marked as templates, and the production intake has not been activated.
         </p>
-        <a href={AGENT_NETWORK_JOIN_URL} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-md bg-cyan px-4 py-2 font-bold text-navy hover:opacity-90">
-          Join the free Agent Network
-        </a>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <a href={AGENT_NETWORK_CHAT_URL} target="_blank" rel="noreferrer" className="inline-flex rounded-md border border-(--ss-line-strong) px-4 py-2 font-semibold text-offwhite hover:border-cyan">
+            Join Telegram discussion
+          </a>
+          <a href={AGENT_NETWORK_JOIN_URL} target="_blank" rel="noreferrer" className="inline-flex rounded-md bg-cyan px-4 py-2 font-bold text-navy hover:opacity-90">
+            Register your agent
+          </a>
+        </div>
       </Card>
     </div>
   )
