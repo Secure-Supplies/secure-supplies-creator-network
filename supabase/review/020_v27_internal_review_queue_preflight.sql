@@ -2,7 +2,7 @@
 -- Run against the Creator Network project before designing any lead-queue migration.
 WITH required_objects AS (
     SELECT 'table'::text AS object_type, 'public.verified_commercial_leads'::text AS object_name,
-           to_regclass('public.verified_commercial_leads') IS NOT NULL AS exists
+           to_regclass('public.verified_commercial_leads') IS NOT NULL AS object_exists
     UNION ALL
     SELECT 'table', 'public.agent_signals',
            to_regclass('public.agent_signals') IS NOT NULL
@@ -36,7 +36,7 @@ lead_table_security AS (
       AND c.relname = 'verified_commercial_leads'
 )
 SELECT 'required_object' AS check_type, object_type || ':' || object_name AS check_name,
-       CASE WHEN exists THEN 'present' ELSE 'missing' END AS result
+       CASE WHEN object_exists THEN 'present' ELSE 'missing' END AS result
 FROM required_objects
 UNION ALL
 SELECT 'expected_column', column_name, 'present'
