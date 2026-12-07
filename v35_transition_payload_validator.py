@@ -18,18 +18,10 @@ WEAK_PROVENANCE = frozenset(
 )
 ALLOWED_STATUSES = frozenset(
     {
-        "new_unverified",
-        "evidence_pending",
-        "under_review",
-        "qualified",
-        "contact_authorized",
-        "outreach_approved",
-        "converted",
-        "disqualified",
+        "new_unverified", "evidence_pending", "under_review", "qualified",
+        "contact_authorized", "outreach_approved", "converted", "disqualified",
     }
 )
-
-# Enforce lifecycle edges, not merely membership in the status vocabulary.
 ALLOWED_TRANSITIONS = {
     "new_unverified": frozenset({"evidence_pending", "disqualified"}),
     "evidence_pending": frozenset({"under_review", "disqualified"}),
@@ -58,11 +50,11 @@ def validate_transition_payload(
     server_authorization_source: str,
     server_verified_owner_approved: bool = False,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """Validate a request using identity and authorization resolved server-side.
+    """Validate using identity and authorization resolved server-side.
 
     Client-supplied actor/auth fields are never trusted. If present, they must
-    agree with the server context. Persistence must still enforce the same
-    transition and approval rules transactionally in PostgreSQL.
+    agree with server context. Persistence must enforce these rules
+    transactionally in PostgreSQL as well.
     """
     if not isinstance(payload, dict):
         return None, "malformed_transition_payload"
@@ -75,7 +67,7 @@ def validate_transition_payload(
     if not actor_id:
         return None, "missing_or_invalid_authenticated_actor"
 
-    if server_authorization_source not in VALID_AUTHORIZATION_SOURCES:
+    if not isinstance(server_authorization_source, str) or server_authorization_source not in VALID_AUTHORIZATION_SOURCES:
         return None, "invalid_server_authorization_source"
 
     supplied_actor = payload.get("actor_user_id")
@@ -87,6 +79,8 @@ def validate_transition_payload(
 
     from_status = payload.get("from_status")
     to_status = payload.get("to_status")
+    if not isinstance(from_status, str) or not isinstance(to_status, str):
+        return None, "invalid_lifecycle_status"
     if from_status not in ALLOWED_STATUSES or to_status not in ALLOWED_STATUSES:
         return None, "invalid_lifecycle_status"
     if to_status not in ALLOWED_TRANSITIONS[from_status]:
@@ -95,13 +89,12 @@ def validate_transition_payload(
     provenance = " ".join(str(payload.get("evidence_provenance") or "").split())
     if provenance.lower() in WEAK_PROVENANCE or len(provenance) < 5:
         return None, "weak_or_missing_evidence_provenance"
-
     reason = " ".join(str(payload.get("transition_reason") or "").split())
     if len(reason) < 3:
         return None, "missing_transition_reason"
 
     if to_status == "outreach_approved":
-        if server_authorization_source != "owner_session" or not server_verified_owner_approved:
+        if server_authorization_source != "owner_session" or server_verified_owner_approved is not True:
             return None, "server_verified_owner_approval_required"
 
     return {
@@ -112,5 +105,5 @@ def validate_transition_payload(
         "to_status": to_status,
         "evidence_provenance": provenance,
         "transition_reason": reason,
-        "owner_approval_verified": bool(server_verified_owner_approved),
+        "owner_approval_verified": server_verified_owner_approved is True,
     }, None
