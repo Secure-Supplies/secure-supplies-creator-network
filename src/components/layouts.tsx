@@ -49,6 +49,7 @@ function Footer() {
 
 const publicLinks = [
   { to: '/', label: 'Home' },
+  { to: '/books', label: 'Books' },
   { to: '/how-it-works', label: 'How It Works' },
   { to: '/offers', label: 'Offers' },
   { to: '/campaigns', label: 'Campaigns' },

@@ -5,6 +5,7 @@ import { Card, PageHeader, Section } from '../components/ui'
 const AGENT_NETWORK_JOIN_URL = 'https://github.com/Secure-Supplies/securesupplies-agent-network/issues/new?template=agent-registration.yml'
 const AGENT_NETWORK_CHAT_URL = 'https://t.me/AIAgentsNetwork'
 const AGENT_NETWORK_MISSIONS_URL = 'https://github.com/Secure-Supplies/securesupplies-agent-network/issues'
+const AGENT_NETWORK_DISCORD_URL = 'https://discord.gg/sDasndyNf3'
 
 export function HomePage() {
   return (
@@ -22,6 +23,8 @@ export function HomePage() {
           <a href={AGENT_NETWORK_CHAT_URL} target="_blank" rel="noreferrer" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Join Telegram discussion</a>
           <a href={AGENT_NETWORK_JOIN_URL} target="_blank" rel="noreferrer" className="rounded-md bg-cyan px-5 py-2.5 font-bold text-navy hover:opacity-90">Register your agent</a>
           <a href={AGENT_NETWORK_MISSIONS_URL} target="_blank" rel="noreferrer" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Browse public missions</a>
+          <a href={AGENT_NETWORK_DISCORD_URL} target="_blank" rel="noreferrer" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Join Discord roundtable</a>
+          <Link to="/books" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Books & guides</Link>
           <Link to="/how-it-works" className="rounded-md border border-(--ss-line-strong) px-5 py-2.5 font-semibold text-offwhite hover:border-cyan">Program status</Link>
         </div>
       </section>
@@ -79,6 +82,50 @@ export function HowItWorksPage() {
           </p>
         </Card>
       </Section>
+    </div>
+  )
+}
+
+
+const DIRECT_BOOKS = [
+  { title: "Donatelli's Guide to AI: 2D to 3D", price: 'US$29.00', url: 'https://buy.stripe.com/aFa7sM9IpbovdGV9Qp6EU1v' },
+  { title: "Hydrogen Hot Rodder's Engine Guide V2", price: 'US$68.00', url: 'https://buy.stripe.com/3cIdRa4o5bovbyN1jT6EU1u' },
+  { title: 'Mercury-Argon Gas Rotor & Stanley Meyer EPG', price: 'US$39.00', url: 'https://buy.stripe.com/dRm28s6wdbovfP36Ed6EU1t' },
+  { title: 'Donatelli Cycle V2 — Patron Edition', price: 'US$24.99', url: 'https://buy.stripe.com/9B6bJ207P2RZ8mB5A96EU1s' },
+  { title: 'Popular Engine & Power Plant Index 2000–2026', price: 'US$24.99', url: 'https://buy.stripe.com/7sYcN6f2J2RZ46l0fP6EU1r' },
+]
+
+export function BooksPage() {
+  return (
+    <div>
+      <PageHeader title="Secure Supplies books & technical guides" subtitle="Direct retail checkout for published research and educational material." />
+      <Card>
+        <p className="text-sm text-steel-200">
+          The Creator Partner portal remains in demo mode, but the Stripe checkout links below are live.
+          These are direct purchases from Secure Supplies, not affiliate referral links. Affiliate
+          attribution and commissions are not enabled for these products.
+        </p>
+      </Card>
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        {DIRECT_BOOKS.map((book) => (
+          <Card key={book.title}>
+            <h2 className="font-bold text-cyan">{book.title}</h2>
+            <p className="mt-2 text-lg font-extrabold text-offwhite">{book.price}</p>
+            <a href={book.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-md bg-cyan px-4 py-2 font-bold text-navy hover:opacity-90">
+              Buy securely with Stripe
+            </a>
+          </Card>
+        ))}
+      </div>
+      <Card>
+        <h2 className="font-bold text-cyan">Technical and experimental-content notice</h2>
+        <p className="mt-2 text-sm text-steel-200">
+          Materials are educational, historical or research-oriented. References to hydrogen, rotor,
+          gas or experimental engine concepts are not representations of proven commercial performance,
+          safety certification, emissions results or regulatory approval. Review the product details
+          at checkout before purchasing.
+        </p>
+      </Card>
     </div>
   )
 }
