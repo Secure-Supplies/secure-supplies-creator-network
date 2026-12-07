@@ -19,6 +19,11 @@ export function isDemoMode(): boolean {
   return (process.env.DEMO_MODE ?? 'true').toLowerCase() !== 'false'
 }
 
+/** Production side effects stay disabled unless a feature-specific flag is explicitly true. */
+export function isFeatureEnabled(name: string): boolean {
+  return (process.env[name] ?? '').trim().toLowerCase() === 'true'
+}
+
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
