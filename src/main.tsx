@@ -6,7 +6,7 @@ import './styles/index.css'
 import { DemoProvider } from './demo/DemoContext'
 import { AdminLayout, CreatorLayout, PublicLayout } from './components/layouts'
 import {
-  ApplyPage, HomePage, HowItWorksPage, LoginPage, OffersPage, PublicCampaignsPage, ReferralPage,
+  ApplyPage, BooksPage, HomePage, HowItWorksPage, LoginPage, OffersPage, PublicCampaignsPage, ReferralPage,
 } from './pages/public'
 import { PolicyPage } from './pages/policies'
 import { EarnPage, FastStartPage, PlaybooksPage, MoneyGuidePage } from './pages/guides'
@@ -30,6 +30,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/how-it-works', element: <HowItWorksPage /> },
+      { path: '/books', element: <BooksPage /> },
       { path: '/offers', element: <OffersPage /> },
       { path: '/campaigns', element: <PublicCampaignsPage /> },
       { path: '/apply', element: <ApplyPage /> },
