@@ -17,6 +17,7 @@ def test_creator_network_audit_sql_artifacts_are_present_and_read_only():
     sql_030 = _read("030_evidence_pending_queue_age.sql")
     sql_035 = _read("035_public_table_triggers_audit.sql")
     sql_037 = _read("037_public_rls_policy_definitions_audit.sql")
+    sql_047 = _read("047_unverified_agent_signals_audit.sql")
 
     assert "to_regclass" in sql_025
     assert "GROUP BY" in sql_025
@@ -42,7 +43,7 @@ def test_creator_network_audit_sql_artifacts_are_present_and_read_only():
         assert "ORDER BY vcl.updated_at ASC" in sql
         assert "REVOKE " not in sql.upper()
         assert "GRANT " not in sql.upper()
-        assert not re.search(r"\\b(INSERT|UPDATE|DELETE|TRUNCATE)\\b", sql, re.IGNORECASE)
+        assert not re.search(r"\b(INSERT|UPDATE|DELETE|TRUNCATE)\b", sql, re.IGNORECASE)
 
     assert "pg_trigger" in sql_035
     assert "pg_get_triggerdef" in sql_035
@@ -54,6 +55,13 @@ def test_creator_network_audit_sql_artifacts_are_present_and_read_only():
     assert "with_check" in sql_037
     assert "policy_exists" in sql_037
 
-    for sql in (sql_035, sql_037):
-        normalized = re.sub(r"--[^\\n]*", "", sql).upper()
-        assert not re.search(r"\\b(REVOKE|GRANT|CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|TRUNCATE)\\b", normalized)
+    assert "to_regclass('public.agent_signals')" in sql_047
+    assert "pg_policies" in sql_047
+    assert "pg_roles" in sql_047
+    assert "is_verified_agent" in sql_047
+    assert "REVOKE " not in sql_047.upper()
+    assert "GRANT " not in sql_047.upper()
+
+    for sql in (sql_035, sql_037, sql_047):
+        normalized = re.sub(r"--[^\n]*", "", sql).upper()
+        assert not re.search(r"\b(REVOKE|GRANT|CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|TRUNCATE)\b", normalized)
