@@ -1,4 +1,4 @@
-import { json, isDemoMode } from '../lib/env'
+import { json, isDemoMode, isAuthorizedScheduledJob } from '../lib/env'
 import { auditLog, hasSupabaseConfig, serviceClient } from '../lib/supabase'
 import { buildConnectors, DIRECT_PLATFORMS } from '../lib/social/connectors.ts'
 import { buildAutoReply } from '../lib/social/auto-reply.ts'
@@ -11,7 +11,8 @@ import type { DirectPlatform } from '../lib/social/types.ts'
  * SOCIAL_AUTOREPLY_PLATFORMS allowlist is configured. Uses official
  * connector APIs only. Replies are fixed, non-binding templates.
  */
-export default async () => {
+export default async (event: { headers?: Record<string, string | undefined> }) => {
+  if (!isAuthorizedScheduledJob(event)) return json({ ok: false, error: 'unauthorized' }, 401)
   if (process.env.SOCIAL_AUTOREPLY_ENABLED !== 'true') {
     return json({ ok: true, disabled: true, reason: 'social_autoreply_not_enabled' })
   }
