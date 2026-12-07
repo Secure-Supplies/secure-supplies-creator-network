@@ -1,5 +1,5 @@
 import { requireRole, FINANCE_ROLES } from '../lib/staffAuth'
-import { isDemoMode, json, demoUnavailable } from '../lib/env'
+import { isDemoMode, isFeatureEnabled, json, demoUnavailable } from '../lib/env'
 import { hasSupabaseConfig, serviceClient, auditLog } from '../lib/supabase'
 
 /**
@@ -22,6 +22,9 @@ export default async (req: Request) => {
 
 /** Called directly by the scheduler; not reachable over HTTP on its own. */
 export const run = async () => {
+  if (!isFeatureEnabled('COMMISSION_FINALIZATION_ENABLED')) {
+    return json({ ok: true, disabled: true, reason: 'commission_finalization_not_enabled' })
+  }
   if (isDemoMode() || !hasSupabaseConfig()) return demoUnavailable('Commission finalization')
   const db = serviceClient()
   const now = new Date().toISOString()
