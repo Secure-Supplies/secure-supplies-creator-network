@@ -4,7 +4,7 @@
 
 This is the public-facing operating standard. It describes the intended controls and current release boundaries; it is not evidence that the portal, payments, database migrations, affiliate programmes or production services are live.
 
-Read this doctrine with the [Operating Charter](OPERATING_CHARTER.md), [Release Gates](RELEASE_GATES.md), [Agent Payments guide](AGENT-PAYMENTS.md), [Security guide](SECURITY.md), [BTCSEC Points and Token Separation policy](BTCSEC-POINTS-AND-TOKEN-SEPARATION.md), and [Telegram Stars staging runbook](TELEGRAM_STARS_RUNBOOK.md). The public agent lifecycle and invitation standard is in the [Agent Network public doctrine](https://github.com/Secure-Supplies/securesupplies-agent-network/blob/main/docs/PUBLIC_AGENT_OPERATING_DOCTRINE.md).
+Read this doctrine with the [Operating Charter](OPERATING_CHARTER.md), [Release Gates](RELEASE_GATES.md), [Agent Payments guide](AGENT-PAYMENTS.md), [Security guide](SECURITY.md), and [Rewards Points Policy](REWARDS-POINTS-POLICY.md). The public agent lifecycle and invitation standard is in the [Agent Network public doctrine](https://github.com/Secure-Supplies/securesupplies-agent-network/blob/main/docs/PUBLIC_AGENT_OPERATING_DOCTRINE.md).
 
 ## 1. Purpose and honest operating status
 
@@ -74,11 +74,10 @@ Do not calculate commission from recruitment, clicks, registrations, webhook rec
 ## 6. Platform and promotion holds
 
 - **Payhip:** do not promote until the owner verifies visible live products, successful checkout and current affiliate attribution in the first-party dashboard.
-- **Whop:** do not promote while the storefront/account remains suspended.
+- **Third-party storefronts:** do not promote unless the owner verifies first-party account status, live products, successful checkout, support and eligibility.
 - **Patreon:** verify current tiers, webhook integrity, offer mapping and settled transaction status before making claims about subscriptions or commissions.
 - **Giveaways and rewards:** do not advertise a live draw, prize, entry count or purchase-linked bonus until official rules, jurisdiction-specific legal review, eligibility, free-entry route, entry processing, dates and fulfilment are approved and verified. Membership does not grant entries unless approved rules explicitly say so.
-- **BTCSEC Points:** treat as a proposed off-chain points unit, strictly separate from fiat commissions, with no cash value, redemption guarantee or conversion right. Do not represent points as cryptocurrency or an on-chain balance.
-- **BTCSEC token:** no public launch, issuance, sale, custody, conversion, wallet transfer or liquidity claim without separate legal, security and owner approval. Token concepts do not replace or settle fiat commissions.
+- **Points programmes:** treat any points as a separate off-chain, non-cash programme unit. Do not represent points as money, cryptocurrency, a wallet balance or a transferable asset. No earn rate, redemption, transfer or conversion is available unless separately approved and publicly documented.
 
 ## 7. Privacy, security and data integrity
 

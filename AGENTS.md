@@ -1,6 +1,6 @@
 # AGENTS.md — SSG Creator Network
 
-- Read README.md, docs/OPERATIONS_GUIDE.md, docs/RELEASE_GATES.md, docs/OPERATING_CHARTER.md and docs/PUBLIC_CREATOR_PARTNER_DOCTRINE.md before changing partner onboarding, attribution, commissions, payments, rewards or public claims.
+- Read README.md, docs/OPERATIONS_GUIDE.md, docs/RELEASE_GATES.md, docs/OPERATING_CHARTER.md, docs/PUBLIC_CREATOR_PARTNER_DOCTRINE.md and docs/REWARDS-POINTS-POLICY.md before changing partner onboarding, attribution, commissions, payments, rewards or public claims.
 - Inspect the actual live PostgreSQL schema and migration history before writing SQL; do not assume numbered files exist at repository root.
 - Use referral_links, affiliate_profiles, campaigns and conversions as the last verified canonical attribution tables; recheck current foreign keys before joining.
 - Treat CREATE/ALTER/DROP/REVOKE/GRANT as schema or privilege mutations requiring separate approval, staging validation, backup and rollback.
