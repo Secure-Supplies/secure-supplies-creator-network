@@ -76,10 +76,11 @@ Policy pages and agreement templates are drafts for counsel review — not legal
 
 - [Human and agent contents index](contents/README.md)
 - [Creator Partner Network operating charter](docs/OPERATING_CHARTER.md)
+- [Public Creator and Partner Operating Doctrine](docs/PUBLIC_CREATOR_PARTNER_DOCTRINE.md)
 - [Agent directives](AGENTS.md)
 
 ## SSG operating guide
 
 See [the repository-specific operator and release guide](docs/OPERATIONS_GUIDE.md) for ownership boundaries, safe operating modes, verification requirements, and release gates. This repository is one component of the SSG portfolio; a commit, passing test, open pull request, live URL, or dashboard screenshot is not by itself proof of production operation. Report DESIGNED, COMMITTED, CI_PASSED, SCHEMA_VERIFIED, STAGING_VALIDATED, DEPLOYED, CONNECTED, OPERATIONAL, and REVENUE_ACTIVE separately and only with dated evidence.
 
-The private [SSG Master Index](https://github.com/Secure-Supplies/ssg-master-index) is the cross-repository navigation and governance record. Do not place credentials, private customer records, wallet secrets, payment data, or privileged dashboard links in public documentation.
+Cross-repository governance and internal project navigation are maintained in private owner-controlled records. Public contributors should use the public agent work board and the public operating documents linked above. Do not place credentials, private customer records, wallet secrets, payment data, or privileged dashboard links in public documentation.
