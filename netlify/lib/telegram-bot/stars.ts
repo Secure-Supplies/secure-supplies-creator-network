@@ -7,72 +7,56 @@ type TelegramMessage = {
   chat?: { id?: number | string; type?: string };
   from?: { id?: number | string; is_bot?: boolean };
   successful_payment?: {
-    currency?: string;
-    total_amount?: number;
-    invoice_payload?: string;
-    telegram_payment_charge_id?: string;
-    provider_payment_charge_id?: string;
+    currency?: string; total_amount?: number; invoice_payload?: string;
+    telegram_payment_charge_id?: string; provider_payment_charge_id?: string;
   };
 };
 type TelegramUpdate = {
   update_id?: number;
   message?: TelegramMessage;
   pre_checkout_query?: {
-    id?: string;
-    from?: { id?: number | string };
-    currency?: string;
-    total_amount?: number;
-    invoice_payload?: string;
+    id?: string; from?: { id?: number | string }; currency?: string;
+    total_amount?: number; invoice_payload?: string;
   };
 };
 type Dependencies = { env?: TelegramStarsEnv; fetchImpl?: typeof fetch; store?: TelegramStarsStore };
 
 function json(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    status, headers: { "content-type": "application/json; charset=utf-8" },
   });
 }
-
 function hashUpdate(update: unknown): string {
   return createHash("sha256").update(JSON.stringify(update)).digest("hex");
 }
-
-async function callTelegram(
-  token: string,
-  method: string,
-  payload: Record<string, unknown>,
-  fetchImpl: typeof fetch,
-): Promise<Record<string, unknown>> {
+async function callTelegram(token: string, method: string, payload: Record<string, unknown>,
+  fetchImpl: typeof fetch): Promise<Record<string, unknown>> {
   const response = await fetchImpl("https://api.telegram.org/bot" + token + "/" + method, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload),
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
   });
   const result = (await response.json()) as Record<string, unknown>;
   if (!response.ok || result.ok !== true) throw new Error("TELEGRAM_" + method.toUpperCase() + "_FAILED");
   return result;
 }
-
 function isPrivateHumanMessage(message: TelegramMessage | undefined): boolean {
   return Boolean(message?.chat?.type === "private" && message.chat.id !== undefined &&
     message.from?.id !== undefined && message.from.is_bot !== true);
 }
 
-export async function handleTelegramStarsUpdate(
-  input: unknown,
-  dependencies: Dependencies = {},
-): Promise<Response | null> {
+export async function handleTelegramStarsUpdate(input: unknown, dependencies: Dependencies = {}):
+  Promise<Response | null> {
   const update = input as TelegramUpdate;
   const env = dependencies.env ?? process.env;
   const fetchImpl = dependencies.fetchImpl ?? fetch;
   const token = env.TELEGRAM_BOT_TOKEN;
   const starsEnabled = env.TELEGRAM_STARS_ENABLED === "true";
-  const store = dependencies.store ?? (token ? createTelegramStarsStore() : undefined);
+  const getStore = (): TelegramStarsStore | undefined =>
+    dependencies.store ?? (token ? createTelegramStarsStore() : undefined);
 
   if (update?.pre_checkout_query) {
     const query = update.pre_checkout_query;
     const updateId = update.update_id;
+    const store = getStore();
     if (!token || !store || typeof updateId !== "number" || !query.id) {
       return json({ ok: false, error: "stars_checkout_unavailable" }, 503);
     }
@@ -101,8 +85,7 @@ export async function handleTelegramStarsUpdate(
       reason = "The checkout update could not be verified. Please contact payment support.";
     }
     await callTelegram(token, "answerPreCheckoutQuery", {
-      pre_checkout_query_id: query.id,
-      ok: accepted,
+      pre_checkout_query_id: query.id, ok: accepted,
       ...(accepted ? {} : { error_message: reason }),
     }, fetchImpl);
     await store.markWebhookEvent(updateId, accepted ? "processed" : "quarantined",
@@ -114,6 +97,7 @@ export async function handleTelegramStarsUpdate(
   const payment = message?.successful_payment;
   if (payment) {
     const updateId = update.update_id;
+    const store = getStore();
     if (!token || !store || typeof updateId !== "number" ||
         message?.chat?.id === undefined || message.from?.id === undefined ||
         !payment.invoice_payload || !payment.telegram_payment_charge_id ||
@@ -124,14 +108,13 @@ export async function handleTelegramStarsUpdate(
       updateId, eventType: "successful_payment", payloadSha256: hashUpdate(update),
     });
     if (eventStatus === "quarantined") {
+      await store.markWebhookEvent(updateId, "quarantined", "update_id_payload_conflict");
       return json({ ok: true, quarantined: true, reason: "update_id_payload_conflict" });
     }
     const finalized = await store.finalizePayment({
-      updateId,
-      invoicePayload: payment.invoice_payload,
-      telegramUserId: Number(message.from.id),
-      currency: payment.currency,
-      amountStars: payment.total_amount,
+      updateId, invoicePayload: payment.invoice_payload,
+      telegramUserId: Number(message.from.id), telegramChatId: Number(message.chat.id),
+      currency: payment.currency, amountStars: payment.total_amount,
       telegramChargeId: payment.telegram_payment_charge_id,
       providerChargeId: payment.provider_payment_charge_id,
     });
@@ -166,16 +149,15 @@ export async function handleTelegramStarsUpdate(
   const firstToken = messageText.split(/\s+/, 1)[0].split("@")[0].toLowerCase();
 
   if (firstToken === "/terms") {
-    const termsUrl = env.TELEGRAM_TERMS_URL;
     await callTelegram(token ?? "", "sendMessage", {
       chat_id: message!.chat!.id!,
-      text: termsUrl ? "Secure Supplies terms: " + termsUrl :
-        "The digital checkout terms page is not published yet. Purchases are not being accepted.",
+      text: env.TELEGRAM_TERMS_URL
+        ? "Secure Supplies terms: " + env.TELEGRAM_TERMS_URL
+        : "The digital checkout terms page is not published yet. Purchases are not being accepted.",
       disable_web_page_preview: true,
     }, fetchImpl);
     return json({ ok: true, terms_reply: true });
   }
-
   if (firstToken === "/paysupport" || firstToken === "/support") {
     const supportEmail = env.TELEGRAM_PAY_SUPPORT_EMAIL || "procurement@securesupplies.us";
     await callTelegram(token ?? "", "sendMessage", {
@@ -185,49 +167,43 @@ export async function handleTelegramStarsUpdate(
     }, fetchImpl);
     return json({ ok: true, support_reply: true });
   }
-
   if (firstToken === "/buy") {
     if (!starsEnabled) {
       await callTelegram(token ?? "", "sendMessage", {
-        chat_id: message!.chat!.id!,
-        text: "Secure Supplies digital checkout is not open yet.",
+        chat_id: message!.chat!.id!, text: "Secure Supplies digital checkout is not open yet.",
       }, fetchImpl);
       return json({ ok: true, checkout_disabled: true });
     }
     const productCode = messageText.split(/\s+/)[1]?.trim().toLowerCase();
     const updateId = update.update_id;
+    const store = getStore();
     if (!productCode || !/^[a-z0-9][a-z0-9_-]{1,63}$/.test(productCode) ||
         typeof updateId !== "number" || !token || !store) {
       await callTelegram(token ?? "", "sendMessage", {
-        chat_id: message!.chat!.id!,
-        text: "Usage: /buy product-code",
+        chat_id: message!.chat!.id!, text: "Usage: /buy product-code",
       }, fetchImpl);
       return json({ ok: true, usage: true });
     }
     const created = await store.createOrder({
-      updateId,
-      productCode,
-      telegramUserId: Number(message!.from!.id),
+      updateId, productCode, telegramUserId: Number(message!.from!.id),
       telegramChatId: Number(message!.chat!.id),
     });
     if (!created) {
       await callTelegram(token, "sendMessage", {
-        chat_id: message!.chat!.id!,
-        text: "That digital product is not currently available.",
+        chat_id: message!.chat!.id!, text: "That digital product is not currently available.",
       }, fetchImpl);
       return json({ ok: true, product_unavailable: true });
     }
     await callTelegram(token, "sendInvoice", {
-      chat_id: message!.chat!.id,
+      chat_id: message!.chat!.id!,
       title: created.product.title,
       description: created.product.description,
       payload: created.order.invoice_payload,
       currency: "XTR",
-      prices: [{ label: created.product.title, amount: created.product.amount_stars }],
+      prices: [{ label: created.product.title, amount: created.order.amount_stars }],
     }, fetchImpl);
     return json({ ok: true, invoice_created: true });
   }
-
   if (firstToken === "/start") {
     await callTelegram(token ?? "", "sendMessage", {
       chat_id: message!.chat!.id!,

@@ -111,6 +111,7 @@ create or replace function public.finalize_telegram_stars_payment(
   p_update_id bigint,
   p_invoice_payload uuid,
   p_telegram_user_id bigint,
+  p_telegram_chat_id bigint,
   p_currency text,
   p_amount_stars integer,
   p_telegram_payment_charge_id text,
@@ -130,7 +131,7 @@ begin
   end if;
 
   select
-    o.id, o.invoice_payload, o.product_code, o.telegram_user_id,
+    o.id, o.invoice_payload, o.product_code, o.telegram_user_id, o.telegram_chat_id,
     o.amount_stars, o.currency, o.status, o.expires_at,
     p.storage_bucket, p.storage_path, p.file_name
   into v_order
@@ -142,8 +143,9 @@ begin
   if not found then
     return jsonb_build_object('status', 'unknown_order');
   end if;
-  if v_order.telegram_user_id <> p_telegram_user_id then
-    return jsonb_build_object('status', 'user_mismatch');
+  if v_order.telegram_user_id <> p_telegram_user_id
+     or v_order.telegram_chat_id <> p_telegram_chat_id then
+    return jsonb_build_object('status', 'user_or_chat_mismatch');
   end if;
   if v_order.currency <> p_currency or v_order.amount_stars <> p_amount_stars then
     return jsonb_build_object('status', 'amount_or_currency_mismatch');
@@ -210,10 +212,10 @@ end;
 $$;
 
 revoke all on function public.finalize_telegram_stars_payment(
-  bigint, uuid, bigint, text, integer, text, text
+  bigint, uuid, bigint, bigint, text, integer, text, text
 ) from public, anon, authenticated;
 grant execute on function public.finalize_telegram_stars_payment(
-  bigint, uuid, bigint, text, integer, text, text
+  bigint, uuid, bigint, bigint, text, integer, text, text
 ) to service_role;
 
 commit;

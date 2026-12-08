@@ -43,10 +43,14 @@ Keep the bot token, webhook secret and service-role key server-side only.
    independently verified.
 7. Set TELEGRAM_STARS_ENABLED=true only in staging.
 8. Test /buy, pre_checkout_query, successful_payment, duplicate updates,
-   wrong-user payment, amount mismatch, expiry, delivery failure and refund.
+   wrong-user/chat payment, amount mismatch, expiry and delivery failure.
 9. Confirm a successful payment creates exactly one payment and one entitlement.
    Delivery is granted only after successful_payment, never on pre-checkout.
-10. Keep production checkout disabled until the owner approves the product,
+10. Refund request records are created in the schema, but automated refund
+    execution is not implemented in this PR. Do not activate paid sales until
+    the owner-approved refund procedure and Telegram refundStarPayment action
+    have been implemented and tested.
+11. Keep production checkout disabled until the owner approves the product,
     price, terms, refund policy, withdrawal route and release.
 
 ## Operational caveats
