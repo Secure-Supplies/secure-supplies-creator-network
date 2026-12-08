@@ -50,9 +50,12 @@ Required controls include:
 - Exact product/offer mapping and versioned commission rules.
 - Stable referral/campaign identifiers and deduplicated source events.
 - Provider event IDs and idempotent processing.
+- For Stripe, verify the `Stripe-Signature` header against the exact raw request body using the server-side endpoint secret before processing. Other providers must use their native signature-verification scheme.
+- Deduplicate webhook events by immutable provider event ID and make event handlers idempotent; reject invalid signatures, replayed events and duplicate side effects.
 - Integer minor currency units; no floating-point money.
 - Clear treatment of discounts, fees, taxes, refunds, disputes, chargebacks and reversals.
 - An auditable commission ledger with pending, eligible, reversed, approved and paid states.
+- When a refund, dispute or chargeback settles, create an idempotent reversal or clawback ledger entry under the disclosed partner terms and applicable law. Preserve the original transaction and commission history; do not silently delete or rewrite ledger entries.
 - Finance maker/checker approval by two different authorized human identities before any payout.
 - A verified payment/settlement record and reconciliation before commission becomes payable.
 
@@ -64,6 +67,7 @@ Do not calculate commission from recruitment, clicks, registrations, webhook rec
 - Do not route fuel, DEF, propane, LNG, combustibles or unapproved third-party seller flows through Stripe without written processor approval.
 - A Stripe checkout is not automatically an affiliate conversion. Exact product mapping, attribution, settled revenue and approved finance controls must all be active.
 - Telegram Stars are a separate digital-goods payment rail. Its feature must remain disabled until approved products, terms, delivery, support, refund handling and staging tests are verified. Do not describe the checkout as live merely because code or a migration exists.
+- Do not assume any provider checkout, subscription, webhook or payout integration is live because the provider is named or code exists. Each product/funds flow must be verified in the first-party dashboard, pass staging acceptance and receive required legal and owner approval. Otherwise report it as **DISABLED** or **UNVERIFIED**.
 - No agent may autonomously spend, transfer funds, refund, release commissions or create payouts.
 - If a processor requires billing approval, extra permissions or an unapproved product category, fail closed and escalate.
 
@@ -73,8 +77,8 @@ Do not calculate commission from recruitment, clicks, registrations, webhook rec
 - **Whop:** do not promote while the storefront/account remains suspended.
 - **Patreon:** verify current tiers, webhook integrity, offer mapping and settled transaction status before making claims about subscriptions or commissions.
 - **Giveaways and rewards:** do not advertise a live draw, prize, entry count or purchase-linked bonus until official rules, jurisdiction-specific legal review, eligibility, free-entry route, entry processing, dates and fulfilment are approved and verified. Membership does not grant entries unless approved rules explicitly say so.
-- **BTCSEC Points:** treat as a proposed off-chain points unit with no monetary value. Do not represent points as cryptocurrency or an on-chain balance.
-- **BTCSEC token:** no public launch, issuance, sale, custody, conversion, wallet transfer or liquidity claim without separate legal, security and owner approval.
+- **BTCSEC Points:** treat as a proposed off-chain points unit, strictly separate from fiat commissions, with no cash value, redemption guarantee or conversion right. Do not represent points as cryptocurrency or an on-chain balance.
+- **BTCSEC token:** no public launch, issuance, sale, custody, conversion, wallet transfer or liquidity claim without separate legal, security and owner approval. Token concepts do not replace or settle fiat commissions.
 
 ## 7. Privacy, security and data integrity
 
