@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { telegramConnector } from "../lib/social/telegram";
 import { routeTelegramUpdate } from "../lib/telegram-bot/router";
+import { handleTelegramStarsUpdate } from "../lib/telegram-bot/stars";
 
 function json(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -20,7 +21,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
-  if (!token || !webhookSecret || process.env.TELEGRAM_COMMANDS_ENABLED !== "true") {
+  if (!token || !webhookSecret) {
     return json({ ok: false, error: "telegram_bot_not_configured" }, 503);
   }
 
@@ -37,6 +38,9 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   try {
+    const starsResponse = await handleTelegramStarsUpdate(update, { env: process.env });
+    if (starsResponse) return starsResponse;
+
     const routed = await routeTelegramUpdate(update, process.env);
     if (!routed) return json({ ok: true, ignored: true });
 
