@@ -14,3 +14,7 @@
 - No paid API, model, compute or fallback spend. Default budget is USD 0; fail closed if a service requires billing.
 - Agents and bots may research, draft, test and route non-binding work. They have zero delegated authority to bind SSG or any customer/supplier, execute trades, enter contracts, change privileged access, or authorize payments, refunds, commissions or payouts.
 - CI success is not deployment; a migration file is not proof it has been applied; a webhook row is not proof of collected funds; a commission calculation is not proof of a settled payout.
+
+## Portfolio context directive (2026-12-09)
+
+For project mission, measurable goals, verified status, evidence requirements, approval gates and the current AI-agent task prompt, read [`AI_PROJECT_CONTEXT.md`](AI_PROJECT_CONTEXT.md) before acting. Preserve the existing instructions in this file; the context brief is additive. The $0.00 spend ceiling, feature-branch-only policy, no-merge/no-deploy/no-external-action approval gates and evidence-based reporting are mandatory.
