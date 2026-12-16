@@ -1,5 +1,7 @@
 # AGENTS.md — SSG Creator Network
 
+**Owner directive:** Read [OWNER_AI_AUTONOMY_DIRECTIVE.md](OWNER_AI_AUTONOMY_DIRECTIVE.md) before work. Work quickly and independently on authorised research, engineering, documentation, tests and pull requests. Apply evidence-based recursive improvement and aim for 10/10 without inventing scores or results. Existing production, payment, migration, privacy and approval controls below remain in force.
+
 - Read README.md, docs/OPERATIONS_GUIDE.md, docs/RELEASE_GATES.md, docs/OPERATING_CHARTER.md, docs/PUBLIC_CREATOR_PARTNER_DOCTRINE.md and docs/REWARDS-POINTS-POLICY.md before changing partner onboarding, attribution, commissions, payments, rewards or public claims.
 - Inspect the actual live PostgreSQL schema and migration history before writing SQL; do not assume numbered files exist at repository root.
 - Use referral_links, affiliate_profiles, campaigns and conversions as the last verified canonical attribution tables; recheck current foreign keys before joining.
