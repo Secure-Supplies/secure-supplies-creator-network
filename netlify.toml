@@ -11,10 +11,25 @@
 # Scheduled triggers are intentionally disabled. Re-enable only after the
 # feature-specific environment flag, credential scope and rollback plan are approved.
 
+# Agent Live delivery worker — processes the agent_live_deliveries queue
+[functions."agent-live-deliver"]
+  schedule = "*/5 * * * *"
+
 # SPA fallback — all client routes served by index.html
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"
+  status = 200
+
+# Agent Live public feeds (canonical routes from the master prompt)
+[[redirects]]
+  from = "/agents/feed.json"
+  to = "/.netlify/functions/agent-live-feed"
+  status = 200
+
+[[redirects]]
+  from = "/agents/feed.xml"
+  to = "/.netlify/functions/agent-live-atom"
   status = 200
 
 [[redirects]]
